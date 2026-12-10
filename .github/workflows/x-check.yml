@@ -12,13 +12,11 @@ name: x-check
 on:
   pull_request:
     branches:
-      - main
       - production
       - staging
       - development
   push:
     branches:
-      - main
       - production
       - staging
       - development
@@ -68,11 +66,19 @@ jobs:
       - name: Determine base ref
         id: base
         if: steps.gate.outputs.verified != 'true'
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          PR_BASE_REF: ${{ github.event.pull_request.base.ref }}
+          PUSH_BEFORE: ${{ github.event.before }}
         run: |
-          if [ "${{ github.event_name }}" = "pull_request" ]; then
-            BASE="origin/${{ github.event.pull_request.base.ref }}"
+          if [ "$EVENT_NAME" = "pull_request" ]; then
+            BASE="origin/$PR_BASE_REF"
+          elif [ -n "$PUSH_BEFORE" ] && ! printf '%s' "$PUSH_BEFORE" | grep -qE '^0+$' \
+               && git cat-file -e "$PUSH_BEFORE^{commit}" 2>/dev/null; then
+            # Push event: scan every commit in the push, not only the last one.
+            BASE="$PUSH_BEFORE"
           else
-            # Push event: compare against the previous commit
+            # New branch or force-push to unknown history: fall back to the last commit.
             BASE="HEAD~1"
           fi
           echo "ref=$BASE" >> "$GITHUB_OUTPUT"
@@ -92,11 +98,13 @@ jobs:
         id: check
         if: steps.gate.outputs.verified != 'true'
         continue-on-error: true
+        env:
+          BASE_REF: ${{ steps.base.outputs.ref }}
         run: |
           set +e
-          NO_COLOR=1 bash .github/scripts/x-precommit.sh --ci ${{ steps.base.outputs.ref }} 2>&1 | tee x-check-output.txt
+          NO_COLOR=1 bash .github/scripts/x-precommit.sh --ci "$BASE_REF" 2>&1 | tee x-check-output.txt
           EXIT=${PIPESTATUS[0]}
-          NO_COLOR=1 bash .github/scripts/x-precommit.sh --ci-messages ${{ steps.base.outputs.ref }} 2>&1 | tee -a x-check-output.txt
+          NO_COLOR=1 bash .github/scripts/x-precommit.sh --ci-messages "$BASE_REF" 2>&1 | tee -a x-check-output.txt
           [ "${PIPESTATUS[0]}" -ne 0 ] && EXIT=1
           # Count violations from output for the summary.
           # Use `|| true` (NOT `|| echo 0`): when grep finds 0 matches it prints "0" AND exits 1,
@@ -118,14 +126,19 @@ jobs:
 
       - name: Add results to job summary
         if: always() && steps.gate.outputs.verified != 'true'
+        env:
+          BASE_REF: ${{ steps.base.outputs.ref }}
+          CRITICAL: ${{ steps.check.outputs.critical }}
+          WARNINGS: ${{ steps.check.outputs.warnings }}
+          EXIT_CODE: ${{ steps.check.outputs.exit_code }}
         run: |
           {
             echo "## Rule check"
             echo ""
-            echo "- **Base ref**: \`${{ steps.base.outputs.ref }}\`"
-            echo "- **Critical violations**: ${{ steps.check.outputs.critical }}"
-            echo "- **Warnings**: ${{ steps.check.outputs.warnings }}"
-            echo "- **Exit code**: ${{ steps.check.outputs.exit_code }}"
+            echo "- **Base ref**: \`$BASE_REF\`"
+            echo "- **Critical violations**: $CRITICAL"
+            echo "- **Warnings**: $WARNINGS"
+            echo "- **Exit code**: $EXIT_CODE"
             echo ""
             echo "<details><summary>Full output</summary>"
             echo ""
@@ -143,12 +156,15 @@ jobs:
           github.event.pull_request.head.repo.full_name == github.repository &&
           steps.check.outputs.exit_code != '0'
         uses: actions/github-script@v7
+        env:
+          CRITICAL: ${{ steps.check.outputs.critical }}
+          WARNINGS: ${{ steps.check.outputs.warnings }}
         with:
           script: |
             const fs = require('fs');
             const output = fs.readFileSync('x-check-output.txt', 'utf8');
-            const critical = '${{ steps.check.outputs.critical }}';
-            const warnings = '${{ steps.check.outputs.warnings }}';
+            const critical = process.env.CRITICAL;
+            const warnings = process.env.WARNINGS;
 
             // Check if a previous x-check comment exists; update it instead of duplicating
             const comments = await github.rest.issues.listComments({
@@ -225,15 +241,21 @@ jobs:
 
       - name: Fail the job if critical violations
         if: steps.gate.outputs.verified != 'true' && steps.check.outputs.exit_code != '0'
+        env:
+          CRITICAL: ${{ steps.check.outputs.critical }}
         run: |
-          echo "::error::x-check failed with ${{ steps.check.outputs.critical }} critical violation(s). See job summary above for details."
+          echo "::error::x-check failed with $CRITICAL critical violation(s). See job summary above for details."
           exit 1
 
+      # Only a pull_request run scans the full PR diff, so only it may vouch for the tree.
+      # A push run scans just the pushed commits and must not excuse the later PR scan.
       - name: Mark verified
-        if: steps.gate.outputs.verified != 'true'
-        run: echo "${{ github.sha }}" > verified.txt
+        if: steps.gate.outputs.verified != 'true' && github.event_name == 'pull_request'
+        env:
+          SHA: ${{ github.sha }}
+        run: echo "$SHA" > verified.txt
       - name: Upload the marker
-        if: steps.gate.outputs.verified != 'true'
+        if: steps.gate.outputs.verified != 'true' && github.event_name == 'pull_request'
         uses: actions/upload-artifact@v4
         with:
           name: ${{ steps.gate.outputs.marker }}

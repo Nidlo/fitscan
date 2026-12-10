@@ -330,7 +330,7 @@ else
 fi
 
 # Filter to scannable code files (exclude lockfiles, generated, binary, configs)
-CODE_FILES=$(printf "%s\n" "$STAGED_FILES" | grep -Ev '\.(lock|lockb|png|jpg|jpeg|svg|ico|gif|webp|woff|woff2|ttf|otf|eot|pdf|zip|tar|gz|g\.dart|freezed\.dart)$|^(node_modules|\.next|build|\.dart_tool|\.gradle|dist|coverage|\.git)/|^public/mediapipe/' 2>/dev/null || true)
+CODE_FILES=$(printf "%s\n" "$STAGED_FILES" | grep -Ev '\.(lock|lockb|png|jpg|jpeg|svg|ico|gif|webp|woff|woff2|ttf|otf|eot|pdf|zip|tar|gz|g\.dart|freezed\.dart)$|^(node_modules|\.next|build|\.dart_tool|\.gradle|dist|coverage|\.git)/|^public/mediapipe/|^public/(js|css|fonts)/filament/|^public/vendor/' 2>/dev/null || true)
 
 if [ -z "$CODE_FILES" ]; then
     if [ "$MODE" = "ci" ]; then
@@ -553,7 +553,8 @@ if command -v python3 >/dev/null 2>&1; then
     # both quote the offending characters legitimately (as detection
     # patterns / examples). Markdown is already filtered above; the rules /
     # memory files that document Q-13 fall under that exclusion.
-    Q13_FILES=$(printf "%s\n" "$CODE_FILES" | grep -Ev '\.(md|markdown)$|x-precommit\.sh$|x-check\.ya?ml$' 2>/dev/null || true)
+    # Seed data under database/data/ holds real place names in their native spelling.
+    Q13_FILES=$(printf "%s\n" "$CODE_FILES" | grep -Ev '\.(md|markdown)$|x-precommit\.sh$|x-check\.ya?ml$|^database/data/' 2>/dev/null || true)
     if [ -n "$Q13_FILES" ]; then
         while IFS= read -r file; do
             [ -z "$file" ] && continue
