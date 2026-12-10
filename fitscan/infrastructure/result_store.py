@@ -17,7 +17,19 @@ from sqlalchemy import (
 from sqlalchemy.orm import Session, declarative_base
 
 Base = declarative_base()
-DATABASE_URL = os.getenv("DATABASE_URL", "sqlite:///./fitscan.db")
+
+
+def sqlalchemy_url(url: str) -> str:
+    """Pin plain `postgresql://` URLs to psycopg2, the driver the project
+    installs. SQLAlchemy 2.1 changed the default for `postgresql://` to
+    psycopg 3, which is not installed, so an unpinned upgrade would crash the
+    service at startup."""
+    if url.startswith("postgresql://") or url.startswith("postgres://"):
+        return "postgresql+psycopg2://" + url.split("://", 1)[1]
+    return url
+
+
+DATABASE_URL = sqlalchemy_url(os.getenv("DATABASE_URL", "sqlite:///./fitscan.db"))
 
 _connect_args = {}
 if DATABASE_URL.startswith("sqlite"):
