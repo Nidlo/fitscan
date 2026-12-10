@@ -92,6 +92,41 @@ def verify_api_key(
         session.commit()
 
 
+def _localhost_admin_bypass_enabled() -> bool:
+    """True when FITSCAN_ALLOW_UNAUTHED_LOCALHOST lets loopback callers skip
+    admin auth. Reads os.environ first for the same reason as
+    `_api_key_required`."""
+    from fitscan.config import get_settings  # local import - avoids cold-start cost
+
+    return (
+        os.getenv("FITSCAN_ALLOW_UNAUTHED_LOCALHOST", "").lower()
+        in ("true", "1", "yes", "on")
+        or get_settings().fitscan_allow_unauthed_localhost
+    )
+
+
+def assert_production_auth_config() -> None:
+    """Refuse to serve production with tenant or admin auth switched off.
+
+    Both switches exist for tests and local dashboards. In production either
+    one opens the measurement or admin routes to anyone who can reach the
+    port (warp is not the only process on the host), so a misconfigured
+    `.env` must stop the service instead of quietly running unauthenticated.
+    """
+    from fitscan.config import get_settings  # local import - avoids cold-start cost
+
+    if not get_settings().is_production:
+        return
+    if not _api_key_required():
+        raise RuntimeError(
+            "FITSCAN_REQUIRE_API_KEY is off in production; refusing to start."
+        )
+    if _localhost_admin_bypass_enabled():
+        raise RuntimeError(
+            "FITSCAN_ALLOW_UNAUTHED_LOCALHOST is on in production; refusing to start."
+        )
+
+
 def _is_localhost(host: str | None) -> bool:
     """True when the request originated from the same machine. Used by
     the FITSCAN_ALLOW_UNAUTHED_LOCALHOST dev bypass below."""
@@ -127,12 +162,11 @@ def _check_admin_key(
     # when env is set AFTER `Settings()` was first constructed
     # (`@lru_cache` keeps the first instance). Check os.environ first
     # so tests that monkeypatch don't have to bust the cache.
-    bypass_enabled = (
-        os.getenv("FITSCAN_ALLOW_UNAUTHED_LOCALHOST", "").lower()
-        in ("true", "1", "yes", "on")
-        or settings.fitscan_allow_unauthed_localhost
-    )
-    if client_host is not None and bypass_enabled and _is_localhost(client_host):
+    if (
+        client_host is not None
+        and _localhost_admin_bypass_enabled()
+        and _is_localhost(client_host)
+    ):
         return
 
     expected = os.getenv("FITSCAN_ADMIN_API_KEY", "") or settings.fitscan_admin_api_key

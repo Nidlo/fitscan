@@ -64,7 +64,10 @@ async def _lifespan(app: FastAPI):
     SIGKILLed worker doesn't leave a user-uploaded body photo on disk
     indefinitely. The sweep is best-effort and never blocks startup.
     """
+    from .dependencies import assert_production_auth_config
     from .routes import sweep_upload_tempdir
+
+    assert_production_auth_config()
 
     try:
         removed = sweep_upload_tempdir()
