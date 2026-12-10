@@ -43,6 +43,39 @@ AUTH_API_KEY = "api_key"
 AUTH_OAUTH_TOKEN = "oauth_token"
 AUTH_CLI_SESSION = "cli_session"
 
+# The only variables the Claude Code subprocess inherits from the worker. It
+# needs to find its binary, its config/credentials and the network; it must
+# never see the worker's database URL, storage keys or other secrets, because
+# its prompt carries attacker-influenced content (text inside an uploaded photo).
+_INHERITED_ENV = (
+    "PATH",
+    "HOME",
+    "LANG",
+    "LC_ALL",
+    "TMPDIR",
+    "CLAUDE_CONFIG_DIR",
+    "HTTPS_PROXY",
+    "HTTP_PROXY",
+    "NO_PROXY",
+    "SSL_CERT_FILE",
+)
+
+# Built-in tools that must never run, listed explicitly in case a future SDK
+# release adds tools to the default set.
+_DENIED_TOOLS = [
+    "Bash",
+    "Write",
+    "Edit",
+    "MultiEdit",
+    "NotebookEdit",
+    "Glob",
+    "Grep",
+    "WebFetch",
+    "WebSearch",
+    "Task",
+    "TodoWrite",
+]
+
 
 class ClaudeCodeProvider:
     """Calls Claude through Claude Code (the `claude-agent-sdk` package)."""
@@ -98,24 +131,19 @@ class ClaudeCodeProvider:
         so the subscription modes must remove a stray API key (and bearer
         token) from the environment or it silently overrides the
         subscription credential.
-        """
-        env = dict(os.environ)
 
-        def _scrub_api_key() -> None:
-            env.pop("ANTHROPIC_API_KEY", None)
-            env.pop("ANTHROPIC_AUTH_TOKEN", None)
+        Only an allowlist of the worker's variables is passed on (see
+        `_INHERITED_ENV`); the credential for the chosen mode is the one
+        secret the subprocess receives.
+        """
+        env = {k: os.environ[k] for k in _INHERITED_ENV if k in os.environ}
 
         if self._auth == AUTH_API_KEY:
             if self._api_key:
                 env["ANTHROPIC_API_KEY"] = self._api_key
-            env.pop("CLAUDE_CODE_OAUTH_TOKEN", None)
         elif self._auth == AUTH_OAUTH_TOKEN:
-            _scrub_api_key()
             if self._oauth_token:
                 env["CLAUDE_CODE_OAUTH_TOKEN"] = self._oauth_token
-        elif self._auth == AUTH_CLI_SESSION:
-            _scrub_api_key()
-            env.pop("CLAUDE_CODE_OAUTH_TOKEN", None)
 
         return env
 
@@ -135,7 +163,10 @@ class ClaudeCodeProvider:
             logger.debug("claude_code: temperature ignored (SDK does not expose it)")
 
         system_text = self._system_to_text(system)
-        with tempfile.TemporaryDirectory(prefix="fitscan_cc_") as workdir:
+        with tempfile.TemporaryDirectory(prefix="fitscan_cc_") as tmp:
+            # Resolved so the image paths in the prompt match the Read
+            # permission scope exactly (macOS temp dirs sit behind a symlink).
+            workdir = str(Path(tmp).resolve())
             prompt = self._messages_to_prompt(messages, Path(workdir))
             return self._strip_fences(
                 self._invoke(
@@ -278,17 +309,30 @@ class ClaudeCodeProvider:
         max_tokens: int,
         workdir: str,
     ) -> Any:
-        """Construct `ClaudeAgentOptions`, including only fields the installed
-        SDK version supports (it varies across releases). `Read` is the only
-        tool granted, and permissions are pre-approved so the headless worker
-        never blocks on a prompt."""
+        """Construct `ClaudeAgentOptions` for a locked-down, headless session.
+
+        The prompt carries attacker-influenced content, so the session can
+        only read the images this call wrote to `workdir`:
+          - `tools` makes `Read` the only built-in tool that exists;
+          - `dontAsk` denies anything not pre-approved instead of prompting;
+          - the pre-approval is scoped to `workdir`, so `Read` of any other
+            path (the app's `.env`, other users' files) is denied;
+          - no user/project settings are loaded that could widen this.
+
+        Refuses to build options on an SDK too old to express these limits
+        rather than falling back to a weaker session.
+        """
         import dataclasses
 
+        confined_read = f"Read(/{Path(workdir).resolve()}/**)"
         candidate: dict[str, Any] = {
             "model": model,
             "system_prompt": system_text,
-            "allowed_tools": ["Read"],
-            "permission_mode": "bypassPermissions",
+            "tools": ["Read"],
+            "allowed_tools": [confined_read],
+            "disallowed_tools": list(_DENIED_TOOLS),
+            "permission_mode": "dontAsk",
+            "setting_sources": [],
             "max_turns": 4,
             "cwd": workdir,
             "env": self.build_env(),
@@ -301,6 +345,13 @@ class ClaudeCodeProvider:
             supported = {f.name for f in dataclasses.fields(options_cls)}
         except TypeError:
             supported = set(candidate)
+        required = {"tools", "allowed_tools", "permission_mode", "env", "cwd"}
+        missing = required - supported
+        if missing:
+            raise RuntimeError(
+                "claude-agent-sdk is too old to confine the session "
+                f"(missing options: {sorted(missing)}); upgrade it"
+            )
         kwargs = {
             k: v for k, v in candidate.items() if k in supported and v is not None
         }

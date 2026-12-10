@@ -185,6 +185,100 @@ class TestClaudeCodeAuthEnv:
         assert oauth_empty.is_enabled is False
         assert ClaudeCodeProvider(auth=AUTH_CLI_SESSION).is_enabled is True
 
+    def test_worker_secrets_never_reach_the_subprocess(self, monkeypatch):
+        monkeypatch.setenv("DATABASE_URL", "postgresql://fitscan:secret@db/fitscan")
+        monkeypatch.setenv("MINIO_SECRET_KEY", "minio-secret")
+        monkeypatch.setenv("FITSCAN_ADMIN_KEY", "admin-secret")
+        monkeypatch.setenv("PATH", "/usr/bin")
+        monkeypatch.setenv("HOME", "/home/fitscan")
+        provider = ClaudeCodeProvider(auth=AUTH_OAUTH_TOKEN, oauth_token="oauth-123")
+        env = provider.build_env()
+        assert set(env) == {"PATH", "HOME", "CLAUDE_CODE_OAUTH_TOKEN"} | (
+            set(env) & {"LANG", "LC_ALL", "TMPDIR"}
+        )
+        assert "secret" not in " ".join(env.values())
+
+
+class TestClaudeCodeSessionLockdown:
+    """The prompt carries attacker-influenced content (text inside a photo),
+    so the session may only read the files this call wrote."""
+
+    @staticmethod
+    def _options(workdir: str, options_cls: Any = None) -> Any:
+        """Build options against a stand-in carrying the SDK's field names, so
+        these checks run even where `claude-agent-sdk` is not installed."""
+        import dataclasses
+
+        @dataclasses.dataclass
+        class Options:
+            model: str | None = None
+            system_prompt: str | None = None
+            tools: list[str] | None = None
+            allowed_tools: list[str] = dataclasses.field(default_factory=list)
+            disallowed_tools: list[str] = dataclasses.field(default_factory=list)
+            permission_mode: str | None = None
+            setting_sources: list[str] | None = None
+            max_turns: int | None = None
+            cwd: str | None = None
+            env: dict[str, str] = dataclasses.field(default_factory=dict)
+            mcp_servers: dict[str, Any] = dataclasses.field(default_factory=dict)
+
+        provider = ClaudeCodeProvider(auth=AUTH_API_KEY, api_key="sk-ant-x")
+        return provider._build_options(
+            options_cls or Options,
+            system_text=None,
+            model="claude-sonnet",
+            max_tokens=100,
+            workdir=workdir,
+        )
+
+    def test_installed_sdk_accepts_the_locked_down_options(self, tmp_path):
+        import pytest
+
+        sdk = pytest.importorskip("claude_agent_sdk")
+        options = self._options(str(tmp_path), sdk.ClaudeAgentOptions)
+        assert options.permission_mode == "dontAsk"
+        assert options.tools == ["Read"]
+
+    def test_permissions_are_never_bypassed(self, tmp_path):
+        options = self._options(str(tmp_path))
+        assert options.permission_mode == "dontAsk"
+
+    def test_read_is_the_only_tool(self, tmp_path):
+        options = self._options(str(tmp_path))
+        assert options.tools == ["Read"]
+        for tool in ("Bash", "Write", "Edit", "WebFetch", "Grep", "Glob"):
+            assert tool in options.disallowed_tools
+
+    def test_read_is_confined_to_the_work_dir(self, tmp_path):
+        options = self._options(str(tmp_path))
+        assert options.allowed_tools == [f"Read(/{tmp_path.resolve()}/**)"]
+        assert options.cwd == str(tmp_path)
+
+    def test_no_settings_files_can_widen_permissions(self, tmp_path):
+        assert self._options(str(tmp_path)).setting_sources == []
+
+    def test_refuses_an_sdk_that_cannot_confine_the_session(self, tmp_path):
+        import dataclasses
+
+        import pytest
+
+        @dataclasses.dataclass
+        class OldOptions:
+            model: str = ""
+            allowed_tools: list[str] = dataclasses.field(default_factory=list)
+            permission_mode: str = ""
+
+        provider = ClaudeCodeProvider(auth=AUTH_API_KEY, api_key="sk-ant-x")
+        with pytest.raises(RuntimeError, match="too old"):
+            provider._build_options(
+                OldOptions,
+                system_text=None,
+                model="m",
+                max_tokens=1,
+                workdir=str(tmp_path),
+            )
+
 
 class TestClaudeCodeTranslation:
     def test_system_blocks_flattened_to_text(self):
