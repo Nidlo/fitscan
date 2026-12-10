@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-# x-precommit.sh - stitchub critical-rule pre-commit hook
+# x-precommit.sh - nidlo critical-rule pre-commit hook
 #
-# Source of truth: /Users/mac/Projects/mine/stitchub/.claude/scripts/x-precommit.sh
+# Source of truth: .claude/scripts/x-precommit.sh
 # Deployed via:    bash .claude/scripts/install-hooks.sh <repo>
 #
 # Enforces the BLOCKING critical rules from .claude/rules.md.
@@ -9,7 +9,7 @@
 #
 # Bypass (use sparingly!): git commit --no-verify
 #
-# Maintained by: Snad. To add a new pattern:
+# To add a new pattern:
 #   1. Add the rule to .claude/rules.md
 #   2. Add a `scan_pattern` line in this file
 #   3. Re-run: bash .claude/scripts/install-hooks.sh all --force
@@ -45,12 +45,14 @@ CI_BASE_REF=""
 
 print_help() {
     cat <<EOF
-${BOLD}x-precommit.sh${NC} - stitchub critical-rule pre-commit hook
+${BOLD}x-precommit.sh${NC} - nidlo critical-rule pre-commit hook
 
 ${BOLD}Usage:${NC}
     bash x-precommit.sh                  Run check on staged files (default = precommit mode)
     bash x-precommit.sh --ci <base-ref>  Run check on files changed since <base-ref> (CI mode)
                                          e.g. --ci origin/main
+    bash x-precommit.sh --ci-messages <base-ref>
+                                         Check commit messages since <base-ref> for AI attribution (Q-15)
     bash x-precommit.sh --list           List the critical patterns this hook enforces
     bash x-precommit.sh --help           Show this help
 
@@ -61,7 +63,7 @@ ${BOLD}Modes:${NC}
 
 ${BOLD}As a git hook:${NC}
     Installed as .git/hooks/pre-commit via:
-    bash /Users/mac/Projects/mine/stitchub/.claude/scripts/install-hooks.sh <repo>
+    bash .claude/scripts/install-hooks.sh <repo>
 
 ${BOLD}As a GitHub Action:${NC}
     Called by .github/workflows/x-check.yml as: bash .github/scripts/x-precommit.sh --ci origin/main
@@ -89,6 +91,9 @@ ${RED}🔴 BLOCKING (commit refused):${NC}
   Q-08  Drizzle .where() using JS && instead of and()
   Q-13  AI hidden characters (em-dash, en-dash, ellipsis, smart quotes, zero-width, BOM)
   Q-13  Decorative HTML entities (&mdash;, &ndash;, &hellip;)
+  Q-15  AI attribution in commit messages (commit-msg hook, --ci-messages)
+  Q-17  Commit subject not Conventional Commits, or an epic/story id in the message
+  Q-18  Epic/story id (E<n>-S<n>) in code, comments or repo docs
   X-02  Asset ownership bypass (OR createdBy IS NULL)
   P-01  New escrow code (escrow is OUT of MVP scope)
 
@@ -98,8 +103,9 @@ ${YELLOW}🟡 WARNINGS (don't block, just flag):${NC}
   Q-03  console.log / print() in committed code
   Q-07  FormData.fromMap (verify no un-awaited Futures)
   S-13  Raw error.message / toString() leaked to user (Node, Flutter, React)
+  Q-18  Audit finding number (audit #N) in code, comments or repo docs
 
-For full rule details: /Users/mac/Projects/mine/stitchub/.claude/rules.md
+For full rule details: .claude/rules.md
 EOF
 }
 
@@ -180,6 +186,70 @@ scan_pattern() {
 }
 
 # ============================================================
+# Q-15: AI attribution in commit messages (commit-msg hook + CI)
+# ============================================================
+
+Q15_PATTERN='^[[:space:]]*co-authored-by:.*(anthropic|claude (code|opus|sonnet|haiku|fable)|cursor|copilot|codex|openai|chatgpt|gemini|windsurf|codeium|cline|aider|ampcode|devin|[^a-z]ai[^a-z])|^[[:space:]]*co-authored-by:[[:space:]]*claude[[:space:]]*<|noreply@anthropic\.com|generated (with|by) .*(claude|cursor|copilot|codex|chatgpt|openai|gemini|windsurf|cline|aider|devin)|🤖'
+
+# Print every line of the commit message on stdin that credits an AI tool.
+q15_hits() {
+    grep -v '^#' | grep -inE "$Q15_PATTERN" || true
+}
+
+# Print one Q-15 violation block. $1 = where (commit sha or "this commit"), $2 = offending lines.
+report_q15() {
+    printf "${RED}${BOLD}🔴 Q-15 AI attribution in commit message${NC} (%s)\n" "$1"
+    printf "%s\n" "$2" | sed 's/^/   /'
+    printf "   ${BOLD}Fix:${NC} remove the AI co-author trailer / \"Generated with\" line. See Q-15.\n\n"
+}
+
+# Q-17: Conventional Commits subject, no epic/story id anywhere in the message.
+Q17_SUBJECT='^(feat|fix|chore|ci|docs|refactor|perf|test|build|style|revert)(\([a-z0-9-]+\))?!?: .+'
+# Subjects git writes itself are left alone.
+Q17_EXEMPT='^(Merge |Revert "|fixup! |squash! |amend! )'
+Q17_STORY_ID='(^|[^A-Za-z0-9])E[0-9]{1,2}-S[0-9]{1,2}[a-z]?([^0-9]|$)'
+
+# Print what breaks Q-17 in the commit message on stdin: the subject if it isn't conventional,
+# and every line naming a story.
+q17_hits() {
+    local message subject
+    message=$(grep -v '^#' || true)
+    subject=$(printf "%s\n" "$message" | grep -m1 -v '^[[:space:]]*$' || true)
+    if [ -n "$subject" ] && ! printf "%s\n" "$subject" | grep -qE "$Q17_EXEMPT" \
+        && ! printf "%s\n" "$subject" | grep -qE "$Q17_SUBJECT"; then
+        printf "subject: %s\n" "$subject"
+    fi
+    printf "%s\n" "$message" | grep -nE "$Q17_STORY_ID" | sed 's/^/story id on line /' || true
+}
+
+report_q17() {
+    printf "${RED}${BOLD}🔴 Q-17 Commit message format${NC} (%s)\n" "$1"
+    printf "%s\n" "$2" | sed 's/^/   /'
+    printf "   ${BOLD}Fix:${NC} write the subject as type(scope): summary and drop the story id; the backlog keeps the mapping. See Q-17.\n\n"
+}
+
+# Installed as .git/hooks/commit-msg by install-hooks.sh; git passes the message file as $1.
+if [ "$(basename "$0")" = "commit-msg" ]; then
+    message_file="${1:?commit-msg hook needs the message file}"
+    blocked=0
+    hits=$(q15_hits < "$message_file")
+    if [ -n "$hits" ]; then
+        report_q15 "this commit" "$hits"
+        blocked=1
+    fi
+    hits=$(q17_hits < "$message_file")
+    if [ -n "$hits" ]; then
+        report_q17 "this commit" "$hits"
+        blocked=1
+    fi
+    if [ "$blocked" -eq 1 ]; then
+        printf "${RED}${BOLD}❌ x-precommit: commit message BLOCKED${NC}\n"
+        exit 1
+    fi
+    exit 0
+fi
+
+# ============================================================
 # Argument parsing
 # ============================================================
 
@@ -199,6 +269,28 @@ case "${1:-}" in
             echo "${RED}--ci requires a base ref argument (e.g. --ci origin/main)${NC}" >&2
             exit 2
         fi
+        ;;
+    --ci-messages)
+        base="${2:-}"
+        if [ -z "$base" ] || ! git rev-parse --verify "$base" >/dev/null 2>&1; then
+            echo "${RED}--ci-messages requires an existing base ref (e.g. --ci-messages origin/main)${NC}" >&2
+            exit 2
+        fi
+        failed=0
+        for sha in $(git rev-list "$base"..HEAD); do
+            hits=$(git log -1 --format=%B "$sha" | q15_hits)
+            if [ -n "$hits" ]; then
+                report_q15 "$(git rev-parse --short "$sha")" "$hits"
+                failed=1
+            fi
+            hits=$(git log -1 --format=%B "$sha" | q17_hits)
+            if [ -n "$hits" ]; then
+                report_q17 "$(git rev-parse --short "$sha")" "$hits"
+                failed=1
+            fi
+        done
+        [ "$failed" -eq 0 ] && printf "${GREEN}${BOLD}✅ x-precommit: commit messages are clean (no AI attribution, conventional subjects, no story ids)${NC}\n"
+        exit "$failed"
         ;;
     --test)
         echo "${BOLD}Test mode not yet implemented.${NC}"
@@ -238,7 +330,7 @@ else
 fi
 
 # Filter to scannable code files (exclude lockfiles, generated, binary, configs)
-CODE_FILES=$(printf "%s\n" "$STAGED_FILES" | grep -Ev '\.(lock|lockb|png|jpg|jpeg|svg|ico|gif|webp|woff|woff2|ttf|otf|eot|pdf|zip|tar|gz|g\.dart|freezed\.dart)$|^(node_modules|\.next|build|\.dart_tool|\.gradle|dist|coverage|\.git)/' 2>/dev/null || true)
+CODE_FILES=$(printf "%s\n" "$STAGED_FILES" | grep -Ev '\.(lock|lockb|png|jpg|jpeg|svg|ico|gif|webp|woff|woff2|ttf|otf|eot|pdf|zip|tar|gz|g\.dart|freezed\.dart)$|^(node_modules|\.next|build|\.dart_tool|\.gradle|dist|coverage|\.git)/|^public/mediapipe/' 2>/dev/null || true)
 
 if [ -z "$CODE_FILES" ]; then
     if [ "$MODE" = "ci" ]; then
@@ -346,6 +438,25 @@ scan_pattern "CRITICAL" "X-02" "Asset ownership bypass (OR createdBy IS NULL)" \
     '\.(ts|tsx)$' \
     "Drop the OR createdBy IS NULL clause. Ownership query should be createdBy = ? only. See backend audit X-02."
 
+# P-01: Escrow tokens in new code. Escrow is out of MVP scope (instant payout).
+# Legal-copy pages are exempt: they state that the platform does not escrow.
+LEGAL_PAGE_PATTERN='app/(terms|privacy|cookies|data-deletion)/'
+P01_FILES=$(printf "%s\n" "$CODE_FILES" | grep -E '\.(ts|tsx|dart|sql)$' | grep -vE "$LEGAL_PAGE_PATTERN" 2>/dev/null || true)
+if [ -n "$P01_FILES" ]; then
+    while IFS= read -r file; do
+        [ -z "$file" ] && continue
+        matches=$(read_file_content "$file" | grep -nE '(escrow|escrowStatus|escrow_status|releaseEscrow|release_escrow|paymentHeld|payment_held|holdPayment|hold_payment)' 2>/dev/null || true)
+        if [ -n "$matches" ]; then
+            while IFS= read -r match; do
+                line=$(printf "%s" "$match" | cut -d: -f1)
+                snippet=$(printf "%s" "$match" | cut -d: -f2- | sed 's/^[[:space:]]*//' | cut -c1-100)
+                emit_violation "CRITICAL" "P-01" "Escrow code added (escrow is OUT of MVP scope)" "$file" "$line" "$snippet" \
+                    "Escrow is out of MVP scope: payouts are instant. Drop the field/endpoint/UI section."
+            done <<< "$matches"
+        fi
+    done <<< "$P01_FILES"
+fi
+
 # A-03: Auth token in localStorage (XSS-readable)
 scan_pattern "CRITICAL" "A-03" "Auth token in localStorage (XSS-readable)" \
     'localStorage\.(setItem|getItem)\([[:space:]]*["'"'"']?(auth_?token|jwt|access_?token|refresh_?token|bearer)' \
@@ -369,24 +480,6 @@ scan_pattern "CRITICAL" "Q-08" "Drizzle where() uses && instead of and()" \
     '\.where\([^)]*&&' \
     '\.(ts|tsx)$' \
     "Import { and } from 'drizzle-orm' and wrap conditions: and(condA, condB) - JS && breaks the query. See backend audit."
-
-# P-01: Escrow tokens in NEW code (legal-copy pages are exempt - they say "does not escrow")
-LEGAL_PAGE_PATTERN='app/(terms|privacy|cookies|data-deletion)/'
-P01_FILES=$(printf "%s\n" "$CODE_FILES" | grep -E '\.(ts|tsx|dart|sql)$' | grep -vE "$LEGAL_PAGE_PATTERN" 2>/dev/null || true)
-if [ -n "$P01_FILES" ]; then
-    while IFS= read -r file; do
-        [ -z "$file" ] && continue
-        matches=$(read_file_content "$file" | grep -nE '(escrow|escrowStatus|escrow_status|releaseEscrow|release_escrow|paymentHeld|payment_held|holdPayment|hold_payment)' 2>/dev/null || true)
-        if [ -n "$matches" ]; then
-            while IFS= read -r match; do
-                line=$(printf "%s" "$match" | cut -d: -f1)
-                snippet=$(printf "%s" "$match" | cut -d: -f2- | sed 's/^[[:space:]]*//' | cut -c1-100)
-                emit_violation "CRITICAL" "P-01" "Escrow code added (escrow is OUT of MVP scope)" "$file" "$line" "$snippet" \
-                    "Snad confirmed escrow is removed from MVP. Drop the field/endpoint/UI section. Phase 2 may bring it back via Paystack."
-            done <<< "$matches"
-        fi
-    done <<< "$P01_FILES"
-fi
 
 # ============================================================
 # WARNINGS (don't block commit, but flag)
@@ -498,6 +591,18 @@ scan_pattern "CRITICAL" "Q-13" "Decorative HTML entity (&mdash;/&ndash;/&hellip;
     '&(mdash|ndash|hellip);' \
     '\.(ts|tsx|js|jsx|dart|kt|swift|py|php|graphql|html|svelte|vue|astro)$' \
     "Replace with plain ASCII. &mdash; -> period/comma/semicolon; &hellip; -> three ASCII dots or restructure. See Q-13."
+
+# Q-18: backlog and audit tracking ids in code, comments and repo docs. Shell scripts are left
+# out so this scanner, which names its own rules, never flags itself.
+Q18_FILES='\.(ts|tsx|js|jsx|dart|kt|swift|py|php|go|rb|java|cs|html|css|scss|vue|svelte|astro|md|ya?ml|toml|xml)$'
+scan_pattern "CRITICAL" "Q-18" "Epic/story id in code" \
+    "$Q17_STORY_ID" \
+    "$Q18_FILES" \
+    "Say what the code does or guards against instead of naming the backlog story. See Q-18."
+scan_pattern "WARNING" "Q-18" "Audit finding number in code" \
+    '[Aa]udit (Critical |High |Medium |Low )?#[0-9]+|\(audit [A-Z]*[0-9]+' \
+    "$Q18_FILES" \
+    "Describe the threat in plain words instead of citing the audit finding. See Q-18."
 
 # ============================================================
 # S-02: Committed .env files (special-case: filename check, not content)
