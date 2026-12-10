@@ -1,7 +1,7 @@
 """Entry point for ``python -m fitscan.cli``.
 
 Each subcommand is a small Typer command exported from a sibling
-module. Keep this module thin — the actual work lives in the
+module. Keep this module thin - the actual work lives in the
 sibling files so tests can import them directly without going
 through Typer's runner.
 """

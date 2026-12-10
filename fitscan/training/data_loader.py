@@ -1,7 +1,7 @@
 """JSONL → in-memory training examples for the calibrator pipeline.
 
 Reads the files the Laravel backend exports via
-`php artisan fitscan:export-corrections`. Pure data loading — no
+`php artisan fitscan:export-corrections`. Pure data loading - no
 features yet, no model. Phase 2 of the continuous-learning roadmap
 (see [README.md](README.md)) consumes this loader; today it ships
 as the contract validator + smoke test for the JSONL shape.
@@ -53,7 +53,7 @@ def load_jsonl(path: str | Path) -> list[CorrectionExample]:
 
 
 def iter_jsonl(path: str | Path) -> Iterator[CorrectionExample]:
-    """Stream JSONL rows. Skips blank lines silently — the export
+    """Stream JSONL rows. Skips blank lines silently - the export
     writer occasionally emits a trailing newline. Raises on
     malformed JSON because that's a contract violation we want to
     notice loudly, not silently drop."""
@@ -72,7 +72,7 @@ def iter_jsonl(path: str | Path) -> Iterator[CorrectionExample]:
 
 def _from_dict(payload: dict, *, source: str) -> CorrectionExample:
     """Project a parsed JSON dict onto the dataclass, validating the
-    required fields. Validates types loosely — the backend Pint
+    required fields. Validates types loosely - the backend Pint
     formatter + the CorrectionExportService's typed casts already
     guarantee shape. This catches "the export schema drifted from
     what the trainer expects" before training silently consumes
@@ -116,7 +116,7 @@ def group_by_subject(
     examples: list[CorrectionExample],
 ) -> dict[str, list[CorrectionExample]]:
     """Bucket examples by `subject_anon` for stratified train/test
-    splits — the canonical "don't put the same person's measurements
+    splits - the canonical "don't put the same person's measurements
     in both splits" pattern. Returns a stable dict (Python 3.7+
     insertion-ordered) so iteration order is deterministic across
     runs given the same input file."""

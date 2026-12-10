@@ -59,7 +59,7 @@ class TestRuleValidator:
 
 
 class TestRuleValidatorBoundaries:
-    """FS-NIDLO-TEST-06 — boundary tests for absolute MEASUREMENT_BOUNDS_CM
+    """FS-NIDLO-TEST-06 - boundary tests for absolute MEASUREMENT_BOUNDS_CM
     and the RELATIONAL_RULES ratios. Pins the inclusive/exclusive nature
     of every check so a future refactor can't quietly tighten or loosen
     bounds without flipping these red.
@@ -77,7 +77,7 @@ class TestRuleValidatorBoundaries:
         return field in result.flagged_fields
 
     def test_height_at_lower_bound_passes(self):
-        # MEASUREMENT_BOUNDS_CM["height_cm"] = (80, 230) — inclusive.
+        # MEASUREMENT_BOUNDS_CM["height_cm"] = (80, 230) - inclusive.
         assert not self._is_flagged("height_cm", 80.0)
 
     def test_height_just_below_lower_bound_flagged(self):
@@ -90,14 +90,14 @@ class TestRuleValidatorBoundaries:
         assert self._is_flagged("height_cm", 230.1)
 
     def test_waist_at_lower_bound_passes(self):
-        # MEASUREMENT_BOUNDS_CM["waist_cm"] = (55, 160) — inclusive.
+        # MEASUREMENT_BOUNDS_CM["waist_cm"] = (55, 160) - inclusive.
         assert not self._is_flagged("waist_cm", 55.0)
 
     def test_waist_just_below_lower_bound_flagged(self):
         assert self._is_flagged("waist_cm", 54.9)
 
     def test_relational_hip_waist_at_lower_ratio_passes(self):
-        # hip/waist >= 0.85 — exactly 0.85 should pass.
+        # hip/waist >= 0.85 - exactly 0.85 should pass.
         m = BodyMeasurements(
             hip_cm=SingleMeasurement(85.0, 0.9, "smpl"),
             waist_cm=SingleMeasurement(100.0, 0.9, "smpl"),

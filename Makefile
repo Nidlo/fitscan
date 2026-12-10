@@ -27,7 +27,7 @@ NC     := \033[0m
 
 help: ## Show all commands
 	@echo ""
-	@echo "  FitScan — run from stitchub/fitscan/"
+	@echo "  FitScan - run from stitchub/fitscan/"
 	@echo ""
 	@awk 'BEGIN {FS = ":.*##"} /^[a-zA-Z_-]+:.*?##/ \
 	  { printf "  $(GREEN)%-22s$(NC) %s\n", $$1, $$2 }' $(MAKEFILE_LIST)
@@ -42,7 +42,7 @@ setup: ## First-time setup: venv, packages, .env
 	$(PIP) install -e ".[dev]" --quiet
 	@if [ ! -f .env ]; then \
 	  cp .env.example .env; \
-	  echo "$(YELLOW)Created fitscan/.env — fill in ANTHROPIC_API_KEY$(NC)"; \
+	  echo "$(YELLOW)Created fitscan/.env - fill in ANTHROPIC_API_KEY$(NC)"; \
 	fi
 	@echo "$(GREEN)Done. Next: make db-migrate && make models$(NC)"
 
@@ -80,7 +80,7 @@ db-status: ## Show current migration version
 db-create-migration: ## New migration (usage: make db-create-migration NAME=add_field)
 	$(ALEMBIC) revision --autogenerate -m "$(NAME)"
 
-db-reset: ## Drop and re-run all migrations — DEV ONLY
+db-reset: ## Drop and re-run all migrations - DEV ONLY
 	@echo "$(RED)This destroys fitscan_dev data.$(NC)"
 	@read -p "Type yes to confirm: " c && [ "$$c" = "yes" ]
 	$(ALEMBIC) downgrade base
@@ -136,7 +136,7 @@ docs: ## Export OpenAPI JSON to docs/openapi.json
 server-install: ## Run server install script (Ubuntu, run as sudo)
 	bash deploy/install.sh
 
-server-deploy: ## Pull + migrate + restart (run on the server — pulls current branch)
+server-deploy: ## Pull + migrate + restart (run on the server - pulls current branch)
 	# Pull whichever branch this checkout tracks (dev-snad / development /
 	# staging / production). Hardcoding `main` would force every env onto
 	# the same code regardless of where it was deployed.
@@ -144,12 +144,12 @@ server-deploy: ## Pull + migrate + restart (run on the server — pulls current 
 	git reset --hard origin/$$(git rev-parse --abbrev-ref HEAD)
 	# Defensive chumpy guard (matches install.sh + CI). pip's resolver will
 	# usually find the existing chumpy and skip the rebuild, but any
-	# transitive bump can trigger a fresh install — and chumpy's setup.py
+	# transitive bump can trigger a fresh install - and chumpy's setup.py
 	# does `import pip` which fails under PEP 517 isolation.
 	$(PIP) install --upgrade pip setuptools wheel --quiet
 	$(PIP) install 'numpy>=1.26,<2' --quiet
 	$(PIP) install --no-build-isolation 'chumpy>=0.70' --quiet
-	# Production keeps the full ML stack — see install.sh for rationale.
+	# Production keeps the full ML stack - see install.sh for rationale.
 	$(PIP) install -e '.[ml]' --quiet
 	$(ALEMBIC) upgrade head
 	# Restart all three units: API (fitscan), Celery worker, Celery beat.
@@ -175,7 +175,7 @@ clean: ## Remove caches and build artefacts
 	find . -name "*.pyc" -delete 2>/dev/null || true
 	rm -rf htmlcov/ .coverage dist/ build/ *.egg-info/
 
-keys-list: ## List all API keys (hashed — no secrets shown)
+keys-list: ## List all API keys (hashed - no secrets shown)
 	@$(VENV)/bin/python -c "from sqlalchemy.orm import Session; from fitscan.infrastructure.result_store import engine, APIKeyRecord; s = Session(engine); [print(f'{k.owner_email:30s} tier={k.tier:8s} {k.usage_this_month}/{k.monthly_limit}/mo active={k.is_active}') for k in s.query(APIKeyRecord).all()]; s.close()"
 
 health: ## Quick health check against running local API

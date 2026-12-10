@@ -5,7 +5,7 @@ interests and returns a brand-aligned style profile: body shape, flattering
 silhouettes, color palette, fabric recommendations, and 1-3 specialization
 names matched against the platform's existing specializations table.
 
-This is the BOUNDARY contract — what FastAPI accepts/returns. The Claude
+This is the BOUNDARY contract - what FastAPI accepts/returns. The Claude
 prompt JSON shape is deliberately a subset of these fields.
 """
 
@@ -29,14 +29,14 @@ DisplayUnit = Literal["cm", "inches"]
 class StyleProfileRequest(BaseModel):
     """Inbound request from the Laravel backend."""
 
-    # Consent gating — same shape as the measurement endpoints. Without a
+    # Consent gating - same shape as the measurement endpoints. Without a
     # subject_id we don't ship to Anthropic and return a stub response.
     subject_id: str | None = Field(
         default=None,
         description="Per-user consent token; required to call Claude.",
     )
 
-    # Body data — already extracted by the measurement pipeline. Kept loose
+    # Body data - already extracted by the measurement pipeline. Kept loose
     # (dict) so the backend can pass through whatever payload it has cached.
     measurements_mm: dict[str, dict[str, float | None]] = Field(
         default_factory=dict,
@@ -59,7 +59,7 @@ class StyleProfileRequest(BaseModel):
     )
 
     # Whether the summary's prose should refer to measurements in cm or
-    # inches. The body data itself is always sent in mm — this only
+    # inches. The body data itself is always sent in mm - this only
     # controls how Claude writes the natural-language paragraph. Defaults
     # to cm to preserve the prior behaviour.
     display_unit: DisplayUnit = Field(
@@ -97,9 +97,9 @@ class StyleProfileResponse(BaseModel):
     summary: str = Field(
         description="One-paragraph natural language style summary.",
         min_length=20,
-        # 1500 ≈ 4–5 sentences of typical English prose. Claude's
+        # 1500 ≈ 4-5 sentences of typical English prose. Claude's
         # second-person summaries with a measurements-grounded body-shape
-        # description often run 700–1200 chars; the old 600 cap rejected
+        # description often run 700-1200 chars; the old 600 cap rejected
         # real classifications and forced the deterministic fallback,
         # losing the actual answer the user paid for.
         max_length=1500,

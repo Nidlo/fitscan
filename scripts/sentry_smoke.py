@@ -1,4 +1,4 @@
-"""Sentry smoke test — fitscan side.
+"""Sentry smoke test - fitscan side.
 
 One-shot probe to verify SENTRY_DSN is wired correctly. Mirrors the
 backend's ``php artisan sentry:smoke-test`` so an operator can verify
@@ -17,8 +17,8 @@ Behaviour:
   operator to look in the Sentry UI within ~30s.
 
 Exit codes:
-- 0 — skipped (no DSN) or event sent.
-- 1 — sentry-sdk not installed or capture failed.
+- 0 - skipped (no DSN) or event sent.
+- 1 - sentry-sdk not installed or capture failed.
 """
 
 from __future__ import annotations
@@ -43,14 +43,19 @@ def main() -> int:
 
     dsn = (os.getenv("SENTRY_DSN") or "").strip()
     if not dsn:
-        print("SENTRY_DSN is not set — skipping. Set it in fitscan/.env to enable Sentry.")
+        print(
+            "SENTRY_DSN is not set - skipping. Set it in fitscan/.env to enable Sentry."
+        )
         print("Once set, re-run: python scripts/sentry_smoke.py")
         return 0
 
     try:
         import sentry_sdk
     except ImportError:
-        print("sentry-sdk is not installed. Run `make setup` to install dependencies.", file=sys.stderr)
+        print(
+            "sentry-sdk is not installed. Run `make setup` to install dependencies.",
+            file=sys.stderr,
+        )
         return 1
 
     sentry_sdk.init(
@@ -61,7 +66,7 @@ def main() -> int:
     )
 
     message = args.message or (
-        "fitscan sentry-smoke — " + datetime.now(timezone.utc).isoformat()
+        "fitscan sentry-smoke - " + datetime.now(timezone.utc).isoformat()
     )
 
     with sentry_sdk.push_scope() as scope:
@@ -74,7 +79,10 @@ def main() -> int:
     sentry_sdk.flush(timeout=5.0)
 
     if not event_id:
-        print("capture_message returned no event id. Sentry SDK may not be initialised.", file=sys.stderr)
+        print(
+            "capture_message returned no event id. Sentry SDK may not be initialised.",
+            file=sys.stderr,
+        )
         return 1
 
     print(f"Sentry test event sent. Event ID: {event_id}")

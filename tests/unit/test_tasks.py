@@ -2,7 +2,7 @@
 
 Without these the daily retention sweep + monthly quota reset can be
 silently broken by a refactor that renames `delete_older_than` or moves
-the task module — the same way `fitscan.tasks` was missing entirely
+the task module - the same way `fitscan.tasks` was missing entirely
 when the audit ran.
 """
 
@@ -90,7 +90,7 @@ class TestBeatScheduleWiring:
         assert entry["task"] == "fitscan.tasks.cleanup_old_avatars"
         sched = entry["schedule"]
         assert isinstance(sched, crontab)
-        # crontab fields normalise to sets — 4 means hour=4, 0 means minute=0
+        # crontab fields normalise to sets - 4 means hour=4, 0 means minute=0
         assert 4 in sched.hour
         assert 0 in sched.minute
 

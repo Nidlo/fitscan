@@ -16,14 +16,31 @@ on:
     paths:
       - 'fitscan/**'
       - 'tests/**'
+      - 'cli/**'
+      - 'scripts/**'
+      - 'alembic/**'
+      - 'alembic.ini'
+      - 'deploy/**'
+      - 'Makefile'
       - 'pyproject.toml'
+      - '.env.test'
       - '.github/workflows/fitscan-ci.yml'
+      - '.github/scripts/**'
   pull_request:
     branches: [development, staging, production]
     paths:
       - 'fitscan/**'
       - 'tests/**'
+      - 'cli/**'
+      - 'scripts/**'
+      - 'alembic/**'
+      - 'alembic.ini'
+      - 'deploy/**'
+      - 'Makefile'
       - 'pyproject.toml'
+      - '.env.test'
+      - '.github/workflows/fitscan-ci.yml'
+      - '.github/scripts/**'
 
 # One run per workflow per branch. Cancel an older in-progress run if a
 # new push lands, except on production, where deploy runs to the end.
@@ -38,15 +55,39 @@ env:
   # warning until v8 lands.
   FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: "true"
 
+permissions:
+  contents: read
+  actions: read # verified_tree.sh looks up the marker artifact
+
 jobs:
+
+  # An unchanged code tree is verified once, not again at every promotion hop:
+  # a merge commit changes the commit SHA but not the tree.
+  gate:
+    name: Already verified?
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      verified: ${{ steps.gate.outputs.verified }}
+      marker: ${{ steps.gate.outputs.marker }}
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+      - id: gate
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERIFY_SALT: fitscan-ci-v1
+        run: bash .github/scripts/verified_tree.sh
 
   quality:
     name: Lint & typecheck
     runs-on: ubuntu-22.04
+    needs: gate
+    if: needs.gate.outputs.verified != 'true'
+    timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
 
-      - uses: actions/setup-python@v6
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6.3.0
         with:
           python-version: ${{ env.PYTHON_VERSION }}
           cache: pip
@@ -60,19 +101,19 @@ jobs:
   unit-tests:
     name: Unit tests
     runs-on: ubuntu-22.04
-    needs: quality
+    needs: [gate, quality]
     # Skip on dev-snad pushes. Heavy lane runs on PR and on
     # promotion-branch pushes (development/staging/production).
-    if: github.event_name != 'push' || github.ref != 'refs/heads/dev-snad'
+    if: needs.gate.outputs.verified != 'true' && (github.event_name != 'push' || github.ref != 'refs/heads/dev-snad')
     # Hard ceiling so a stuck pip install or stalled cache step can't
     # burn 20+ minutes of free-tier action time. Pytest itself is ~90s;
     # the install on cache MISS is ~15 min; the cache save is ~5 min.
     # 25 min covers a worst-case cold cache with margin.
     timeout-minutes: 25
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
 
-      - uses: actions/setup-python@v6
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6.3.0
         with:
           python-version: ${{ env.PYTHON_VERSION }}
           cache: pip
@@ -88,7 +129,7 @@ jobs:
       #      ~2-3GB site-packages on every run that already had a hit.
       - name: Restore installed Python packages
         id: cache-restore
-        uses: actions/cache/restore@v4
+        uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         with:
           path: ${{ env.pythonLocation }}
           # Suffix the key with -unit so it stays separate from
@@ -109,31 +150,16 @@ jobs:
 
       - name: Save installed Python packages (cache miss only)
         if: steps.cache-restore.outputs.cache-hit != 'true'
-        uses: actions/cache/save@v4
+        uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         with:
           path: ${{ env.pythonLocation }}
           key: py-${{ env.pythonLocation }}-${{ hashFiles('pyproject.toml') }}-unit
 
-      - name: Write .env.test
-        run: |
-          cat > .env.test <<'EOF'
-          APP_ENV=test
-          DATABASE_URL=sqlite:///./fitscan_test.db
-          TEST_DATABASE_URL=sqlite:///./fitscan_test.db
-          ANTHROPIC_API_KEY=test_placeholder
-          STORAGE_BACKEND=local
-          ENABLE_CLAUDE_VALIDATION=false
-          ENABLE_SMPL_FITTING=false
-          ENABLE_AVATAR_GENERATION=false
-          CONFIDENCE_THRESHOLD=0.65
-          LOG_LEVEL=WARNING
-          EOF
-          # Strip leading whitespace from each line
-          sed -i 's/^[[:space:]]*//' .env.test
+      # Unit tests use the committed .env.test as-is, so CI and local runs match.
 
       - run: pytest tests/unit/ -v --tb=short --cov=fitscan --cov-report=xml
 
-      - uses: codecov/codecov-action@v5
+      - uses: codecov/codecov-action@0fb7174895f61a3b6b78fc075e0cd60383518dac # v5.5.5
         with:
           files: coverage.xml
           flags: fitscan-unit
@@ -146,10 +172,10 @@ jobs:
     # test suites are independent and don't share state. Cuts the
     # workflow's critical path from sequential (unit + integration)
     # to max(unit, integration).
-    needs: quality
+    needs: [gate, quality]
     # Skip on dev-snad pushes. Heavy lane runs on PR and on
     # promotion-branch pushes (development/staging/production).
-    if: github.event_name != 'push' || github.ref != 'refs/heads/dev-snad'
+    if: needs.gate.outputs.verified != 'true' && (github.event_name != 'push' || github.ref != 'refs/heads/dev-snad')
     timeout-minutes: 25
 
     services:
@@ -167,9 +193,9 @@ jobs:
           --health-retries 5
 
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
 
-      - uses: actions/setup-python@v6
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6.3.0
         with:
           python-version: ${{ env.PYTHON_VERSION }}
           cache: pip
@@ -182,7 +208,7 @@ jobs:
       # smaller unit-tests cache.
       - name: Restore installed Python packages
         id: cache-restore
-        uses: actions/cache/restore@v4
+        uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         with:
           path: ${{ env.pythonLocation }}
           key: py-${{ env.pythonLocation }}-${{ hashFiles('pyproject.toml') }}-integration
@@ -200,28 +226,20 @@ jobs:
 
       - name: Save installed Python packages (cache miss only)
         if: steps.cache-restore.outputs.cache-hit != 'true'
-        uses: actions/cache/save@v4
+        uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         with:
           path: ${{ env.pythonLocation }}
           key: py-${{ env.pythonLocation }}-${{ hashFiles('pyproject.toml') }}-integration
 
-      - name: Write .env.test
-        env:
-          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+      # Start from the committed .env.test and point only the database at the
+      # Postgres service. The Anthropic key stays the committed placeholder, so no
+      # integration test can bill the account or send fixture images to the vendor.
+      - name: Point .env.test at the Postgres service
         run: |
-          cat > .env.test <<EOF
-          APP_ENV=test
-          DATABASE_URL=postgresql://fitscan:password@localhost:5432/fitscan_test
-          TEST_DATABASE_URL=postgresql://fitscan:password@localhost:5432/fitscan_test
-          ANTHROPIC_API_KEY=${ANTHROPIC_API_KEY:-test_placeholder}
-          FITSCAN_REQUIRE_API_KEY=false
-          STORAGE_BACKEND=local
-          ENABLE_CLAUDE_VALIDATION=false
-          ENABLE_SMPL_FITTING=false
-          ENABLE_AVATAR_GENERATION=false
-          LOG_LEVEL=WARNING
-          EOF
-          sed -i 's/^[[:space:]]*//' .env.test
+          sed -i \
+            -e 's|^DATABASE_URL=.*|DATABASE_URL=postgresql://fitscan:password@localhost:5432/fitscan_test|' \
+            -e 's|^TEST_DATABASE_URL=.*|TEST_DATABASE_URL=postgresql://fitscan:password@localhost:5432/fitscan_test|' \
+            .env.test
 
       - run: alembic upgrade head
       # --no-cov: coverage is already gated by the unit-tests job above;
@@ -231,22 +249,33 @@ jobs:
   deploy:
     name: Deploy FitScan to server
     runs-on: ubuntu-22.04
-    needs: [unit-tests, integration-tests]
-    if: github.ref == 'refs/heads/production' && github.event_name == 'push'
+    needs: [gate, unit-tests, integration-tests]
+    # Deploy when this tree was verified earlier (gate hit) or both suites passed now.
+    if: >-
+      !cancelled() &&
+      github.ref == 'refs/heads/production' && github.event_name == 'push' &&
+      (needs.gate.outputs.verified == 'true' ||
+       (needs.unit-tests.result == 'success' && needs.integration-tests.result == 'success'))
+    timeout-minutes: 20
 
     steps:
       - name: Deploy via SSH
-        uses: appleboy/ssh-action@v1.0.3
+        uses: appleboy/ssh-action@029f5b4aeeeb58fdfe1410a5d17f967dacf36262 # v1.0.3
+        env:
+          DEPLOY_SHA: ${{ github.sha }}
         with:
           host: ${{ secrets.DEPLOY_HOST }}
           username: ${{ secrets.DEPLOY_USER }}
           key: ${{ secrets.DEPLOY_SSH_KEY }}
+          envs: DEPLOY_SHA
           script: |
             set -e
             cd /home/fitscan/app
 
+            # Deploy the exact commit CI verified, not whatever the branch
+            # points at by the time SSH runs.
             git fetch origin production
-            git reset --hard origin/production
+            git reset --hard "$DEPLOY_SHA"
 
             # Defensive chumpy guard: pip's resolver normally finds the
             # existing chumpy and skips the rebuild, but any transitive bump
@@ -280,3 +309,20 @@ jobs:
             echo "FitScan failed to come up within 60s. Recent journal:"
             systemctl status fitscan --no-pager | head -20 || true
             exit 1
+
+  # Written only after quality and both suites pass, so the marker means "this tree
+  # passed lint, types, unit and integration tests".
+  mark-verified:
+    needs: [gate, quality, unit-tests, integration-tests]
+    if: ${{ success() && needs.gate.outputs.verified != 'true' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - env:
+          SHA: ${{ github.sha }}
+        run: echo "$SHA" > verified.txt
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: ${{ needs.gate.outputs.marker }}
+          path: verified.txt
+          retention-days: 30

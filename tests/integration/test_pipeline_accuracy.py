@@ -31,7 +31,7 @@ FIXTURES_DIR = Path(__file__).parent.parent / "fixtures"
 
 def _discover_fixtures() -> list[tuple[Path, dict[str, Any]]]:
     """Return [(image_path, ground_truth_dict)] for every paired
-    fixture under tests/fixtures/. Empty list when none exist —
+    fixture under tests/fixtures/. Empty list when none exist -
     the test then `skip`s rather than failing."""
     if not FIXTURES_DIR.exists():
         return []
@@ -52,7 +52,7 @@ _FIXTURES = _discover_fixtures()
 @pytest.mark.skipif(
     not _FIXTURES,
     reason=(
-        "No regression fixtures committed yet — see tests/fixtures/README.md "
+        "No regression fixtures committed yet - see tests/fixtures/README.md "
         "for what to add. The harness auto-discovers fixtures named "
         "fixture_NNN.jpg next to fixture_NNN.json."
     ),
@@ -89,7 +89,7 @@ def test_pipeline_within_tolerance(
         if measured is None:
             failures.append(f"{field}: not measured")
             continue
-        # `result` is the BodyMeasurements.to_dict() shape — each
+        # `result` is the BodyMeasurements.to_dict() shape - each
         # field is `{"value_cm": ..., "confidence": ..., "source": ...}`.
         measured_cm = (
             measured.get("value_cm") if isinstance(measured, dict) else measured

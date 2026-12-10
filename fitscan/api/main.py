@@ -29,7 +29,7 @@ from .routes import router
 from .style import router as style_router
 
 
-# FS-NIDLO-OPS-01 — Sentry init. No-op when SENTRY_DSN is unset (dev /
+# FS-NIDLO-OPS-01 - Sentry init. No-op when SENTRY_DSN is unset (dev /
 # test / fresh installs that haven't provisioned a Sentry project yet),
 # so adding the SDK doesn't change behaviour for anyone today. Set
 # SENTRY_DSN in production to start receiving error + perf telemetry.
@@ -56,7 +56,7 @@ def _init_sentry() -> None:
             FastApiIntegration(),
             LoguruIntegration(),
         ],
-        # Body photos are sensitive PII — never let request bodies or
+        # Body photos are sensitive PII - never let request bodies or
         # cookies leave the box even if the SDK would normally include
         # them in the breadcrumb stream.
         send_default_pii=False,
@@ -68,7 +68,7 @@ _init_sentry()
 
 @asynccontextmanager
 async def _lifespan(app: FastAPI):
-    """FS-NIDLO-OPS-03 — sweep stale upload tempfiles on startup so a
+    """FS-NIDLO-OPS-03 - sweep stale upload tempfiles on startup so a
     SIGKILLed worker doesn't leave a user-uploaded body photo on disk
     indefinitely. The sweep is best-effort and never blocks startup.
     """
@@ -81,7 +81,7 @@ async def _lifespan(app: FastAPI):
                 "upload_tempdir_sweep removed={removed} stale tempfiles",
                 removed=removed,
             )
-    except Exception as e:  # noqa: BLE001 — best-effort, never block startup
+    except Exception as e:  # noqa: BLE001 - best-effort, never block startup
         logger.warning("upload_tempdir_sweep failed: {err}", err=str(e))
     yield
 
@@ -93,7 +93,7 @@ app = FastAPI(
     lifespan=_lifespan,
 )
 
-# FS-NIDLO-MEAS-03 — CORS allowlist driven from `Settings.cors_origins`
+# FS-NIDLO-MEAS-03 - CORS allowlist driven from `Settings.cors_origins`
 # (defaults to the Laravel backend host only). Set
 # `FITSCAN_CORS_ORIGINS=*` in dev if you need to hit the API from
 # arbitrary tools; production must keep a finite list.
@@ -106,7 +106,7 @@ app.add_middleware(
 )
 app.include_router(router)
 app.include_router(style_router)
-# FS-NIDLO-OPS-01 — Admin-only ops endpoints (Celery health, future:
+# FS-NIDLO-OPS-01 - Admin-only ops endpoints (Celery health, future:
 # usage metrics for RPT-006). Mounted separately from `router` because
 # the auth gate is a different shared secret (X-Admin-API-Key, not the
 # per-tenant X-API-Key).

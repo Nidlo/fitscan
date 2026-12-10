@@ -1,7 +1,7 @@
 """Integration tests for avatar artifact routes (FS-NIDLO-TEST-02).
 
 Covers /avatar/{id}/glb, /thumbnail, /fit-garment, /override, DELETE.
-Closes the audit T2 gap — these routes had zero coverage and a single
+Closes the audit T2 gap - these routes had zero coverage and a single
 test would have caught FS-C6 (`measure_with_mesh` AttributeError) on
 day one.
 """
@@ -87,7 +87,7 @@ class TestAvatarGlbRoute:
     def test_404_when_glb_path_escapes_avatars_root(
         self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
     ):
-        """FS-C9 sandbox — a DB row pointing outside _AVATARS_ROOT must
+        """FS-C9 sandbox - a DB row pointing outside _AVATARS_ROOT must
         404 (not serve /etc/passwd or .env). Returning 404 (not 403)
         avoids leaking which condition triggered the failure."""
         avatar_id = "evil-avatar-id"
@@ -163,7 +163,7 @@ class TestAvatarOverrideRoute:
         assert response.status_code == 200
         body = response.json()
         assert body["avatar_id"] == avatar_glb["avatar_id"]
-        # Inverse-SMPL stub still — pin the field surfaces existing.
+        # Inverse-SMPL stub still - pin the field surfaces existing.
         assert "recalculated_measurements" in body
         assert "convergence_note" in body
 

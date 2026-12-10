@@ -1,5 +1,5 @@
 """
-FitScan SDK — Python client for consuming apps.
+FitScan SDK - Python client for consuming apps.
 Usage:
     from fitscan.sdk.client import FitScanClient
     client = FitScanClient(base_url="http://fitscan-api:8000")
@@ -15,7 +15,7 @@ import httpx
 
 
 class FitScanClient:
-    """HTTP client for the FitScan API. No business logic — HTTP calls only."""
+    """HTTP client for the FitScan API. No business logic - HTTP calls only."""
 
     def __init__(
         self,

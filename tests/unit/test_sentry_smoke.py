@@ -2,14 +2,14 @@
 
 The smoke script is what an operator runs to verify SENTRY_DSN wiring.
 Its happy path (DSN set → event lands in Sentry UI) is exactly what the
-operator runs the script for in the first place — that IS the smoke
+operator runs the script for in the first place - that IS the smoke
 test, and unit-testing real network calls to Sentry is fragile and
 unnecessary.
 
 What we DO test: the skip path. If SENTRY_DSN is unset the script must
 exit 0 with a friendly message and must NOT import sentry_sdk (so CI /
 fresh installs without the SDK don't crash). A future refactor that
-moves the import to the top of the file would silently break this — a
+moves the import to the top of the file would silently break this - a
 test pins the contract.
 """
 
@@ -71,7 +71,7 @@ def test_skip_path_does_not_import_sentry_sdk(
     assert module.main() == 0
 
     assert "sentry_sdk" not in sys.modules, (
-        "skip path must not import sentry_sdk — keeps the script usable on "
+        "skip path must not import sentry_sdk - keeps the script usable on "
         "fresh installs and in CI where the SDK may not be present"
     )
 

@@ -10,7 +10,7 @@ from dataclasses import fields
 
 from fitscan.domain.models import BodyMeasurements, SingleMeasurement
 
-# Sprint 35 — Claude vision (with both photos + the tape-measure technique
+# Sprint 35 - Claude vision (with both photos + the tape-measure technique
 # prompt + height anchor) lands closer to ground truth on most fields
 # than SMPL alone. SMPL produces a 3D mesh but its shape betas
 # under-estimate diverse body types it didn't see in training, so it
@@ -32,7 +32,7 @@ SOURCE_PRIORITY = {
 
 # When a single source is dramatically more confident than all the others,
 # don't dilute it by averaging. This catches the "Claude says waist=95cm
-# with 0.85 confidence; SMPL says waist=146cm with 0.3 confidence" case —
+# with 0.85 confidence; SMPL says waist=146cm with 0.3 confidence" case -
 # the previous weighted average produced ~115cm; the dominance rule
 # returns 95cm.
 #
@@ -82,7 +82,7 @@ class MeasurementFuser:
 
         Each candidate has a `weight = SOURCE_PRIORITY[source] × confidence`.
         If the highest-weight candidate beats the next one by
-        ≥ `DOMINANCE_RATIO`×, we use it directly — silently averaging a
+        ≥ `DOMINANCE_RATIO`×, we use it directly - silently averaging a
         confident measurement against several uncertain ones drags
         accurate values toward inaccurate population means. Otherwise we
         weighted-average, same as before. Sprint 35.
@@ -92,7 +92,7 @@ class MeasurementFuser:
         ]
         weighted.sort(key=lambda pair: -pair[0])
 
-        # Dominance shortcut — the strongest candidate is meaningfully
+        # Dominance shortcut - the strongest candidate is meaningfully
         # stronger than runner-up, return it as-is.
         if len(weighted) >= 2 and weighted[0][0] >= DOMINANCE_RATIO * weighted[1][0]:
             top_weight, top = weighted[0]
@@ -108,7 +108,7 @@ class MeasurementFuser:
         if total_weight == 0:
             return candidates[0]
         avg_value = sum(w * m.value_cm for w, m in weighted) / total_weight
-        # Confidence is the WEIGHT-WEIGHTED mean confidence — using the
+        # Confidence is the WEIGHT-WEIGHTED mean confidence - using the
         # plain average pulled it toward low-confidence outliers.
         avg_confidence = sum(w * m.confidence for w, m in weighted) / total_weight
         return SingleMeasurement(

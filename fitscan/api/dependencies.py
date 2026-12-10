@@ -36,14 +36,14 @@ def _api_key_required() -> bool:
 
     Reads `os.environ` first so tests using `monkeypatch.setenv` win over
     the lru-cached Settings instance, then falls back to the Settings field
-    (which is the only path that sees `.env` values — see config.py and
+    (which is the only path that sees `.env` values - see config.py and
     _check_admin_key for the matching pattern).
     """
     raw = os.getenv("FITSCAN_REQUIRE_API_KEY")
     if raw is not None:
         return raw.lower() not in ("false", "0", "no", "off")
 
-    from fitscan.config import get_settings  # local import — avoids cold-start cost
+    from fitscan.config import get_settings  # local import - avoids cold-start cost
 
     return get_settings().fitscan_require_api_key
 
@@ -114,11 +114,11 @@ def _check_admin_key(
     `model_config.env_file`). We deliberately don't push `.env`
     into `os.environ` because the repo's `DATABASE_URL` placeholder
     breaks dev hosts that haven't provisioned a `fitscan` Postgres
-    role yet — Settings keeps each consumer isolated from the
+    role yet - Settings keeps each consumer isolated from the
     others. We fall back to `os.getenv` so existing tests that
     use `monkeypatch.setenv` keep working.
     """
-    from fitscan.config import get_settings  # local import — avoids cold-start cost
+    from fitscan.config import get_settings  # local import - avoids cold-start cost
 
     settings = get_settings()
 
@@ -171,7 +171,7 @@ def verify_admin_key(
     gate trust loopback callers without the key. Useful for local
     Filament dashboards hitting `http://localhost:8008` while the
     operator is wiring up the shared-secret cross-repo flow.
-    Defaults OFF — production deployments must keep the key gate.
+    Defaults OFF - production deployments must keep the key gate.
     """
     client_host = request.client.host if request.client else None
     _check_admin_key(x_admin_api_key, client_host=client_host)

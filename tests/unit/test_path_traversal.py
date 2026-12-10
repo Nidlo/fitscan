@@ -39,7 +39,7 @@ class TestResolveInsideAvatarsRoot:
 
     def test_rejects_path_to_nonexistent_file_inside_root(self, tmp_path: Path) -> None:
         """Even when the path resolves inside the root, missing files
-        return 404 — never 200 with empty bytes."""
+        return 404 - never 200 with empty bytes."""
         ghost = _AVATARS_ROOT / "ghost-id" / "avatar.glb"
         with pytest.raises(HTTPException) as exc_info:
             _resolve_inside_avatars_root(str(ghost))
@@ -47,7 +47,7 @@ class TestResolveInsideAvatarsRoot:
 
     def test_accepts_path_inside_root(self, tmp_path: Path, monkeypatch) -> None:
         """A path that resolves inside `_AVATARS_ROOT` AND exists on disk
-        returns successfully — proving the guard isn't a blanket reject."""
+        returns successfully - proving the guard isn't a blanket reject."""
         from fitscan.api import routes as routes_module
 
         # Redirect the root to a temporary directory and seed a real file.

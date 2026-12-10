@@ -1,4 +1,4 @@
-"""S5 — Layered-AI landmark verification.
+"""S5 - Layered-AI landmark verification.
 
 Tests the three new contracts:
   - PoseDetector.find_occluded_landmarks (pure function over a BodyPose)
@@ -6,7 +6,7 @@ Tests the three new contracts:
   - PipelineOrchestrator wires them only when SMPL/Claude is enabled,
     landmarks are occluded, AND subject_id is provided.
 
-All Anthropic interactions are monkeypatched — no real API calls.
+All Anthropic interactions are monkeypatched - no real API calls.
 """
 
 from __future__ import annotations
@@ -62,7 +62,7 @@ class TestFindOccludedLandmarks:
         assert result == ["left_hip", "right_shoulder"]  # sorted
 
     def test_threshold_is_strict_less_than(self):
-        # Exactly at threshold counts as VISIBLE — only `< 0.3` is occluded.
+        # Exactly at threshold counts as VISIBLE - only `< 0.3` is occluded.
         pose = _pose_with_visibilities({"left_shoulder": 0.3})
         assert PoseDetector.find_occluded_landmarks(pose) == []
 
@@ -162,7 +162,7 @@ class TestClaudeVerifyLandmarks:
 
     def test_drops_unknown_verdicts_silently(self, monkeypatch):
         """If Claude returns a verdict string we don't recognise, ignore
-        that entry rather than crashing — defence in depth."""
+        that entry rather than crashing - defence in depth."""
 
         class _FakeMessages:
             def create(self, **kwargs):
@@ -336,7 +336,7 @@ class TestPipelineOrchestratorVerification:
                     raw_response="",
                 )
 
-        # Pose with one occluded landmark — but Claude is OFF
+        # Pose with one occluded landmark - but Claude is OFF
         pose = _pose_with_visibilities({"left_shoulder": 0.9, "right_hip": 0.1})
         pipeline = self._build_pipeline(
             claude_validator=_StubClaude(),
@@ -387,7 +387,7 @@ class TestPipelineOrchestratorVerification:
         assert result.landmark_verification is None
 
     def test_calls_verification_and_threads_result_through(self, tmp_path):
-        """Happy path — Claude enabled + occluded landmarks present →
+        """Happy path - Claude enabled + occluded landmarks present →
         verify_landmarks called with the right arguments and the result
         ends up on PipelineResult.landmark_verification."""
 

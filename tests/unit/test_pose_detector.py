@@ -9,7 +9,7 @@ from fitscan.domain.exceptions import PoseDetectionError
 class TestPoseDetector:
     def test_detect_raises_on_blank_image(self):
         detector = PoseDetector()
-        # Pure noise image — no human visible
+        # Pure noise image - no human visible
         blank = np.zeros((100, 100, 3), dtype=np.uint8)
         try:
             detector.detect(blank)

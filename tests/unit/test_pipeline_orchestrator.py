@@ -173,7 +173,7 @@ class TestPipelineOrchestrator:
         assert result is not None
 
     def test_validators_disagree_surfaces_in_degraded_modes(self, tmp_path):
-        """FS-NIDLO-VALID-03 — when rule + Claude disagree on is_valid,
+        """FS-NIDLO-VALID-03 - when rule + Claude disagree on is_valid,
         the merged ValidationResult sets `degraded_modes=['validators_disagree']`
         and the PipelineResult forwards it to the response payload.
         Frontend renders a "manual review recommended" badge off this.
@@ -213,7 +213,7 @@ class TestPipelineOrchestrator:
         assert result.degraded_modes == []
 
     def test_claude_primary_skips_silhouette_when_claude_succeeds(self, tmp_path):
-        """Sprint 36 Stage 1 — Claude is the sole measurer on the happy
+        """Sprint 36 Stage 1 - Claude is the sole measurer on the happy
         path. When Claude returns a body, silhouette + SMPL measurers
         MUST NOT run. They were pulling accuracy down on diverse adult
         bodies (SMPL betas trained on a thin western distribution
@@ -329,7 +329,7 @@ class TestPipelineOrchestrator:
         """Backfill must never overwrite a directly-measured value.
         If Claude actually saw the nipple-line through a thin fabric and
         reported a number, that's strictly better than the population
-        average — don't clobber it.
+        average - don't clobber it.
         """
         body = BodyMeasurements(
             bust_cm=SingleMeasurement(100.0, 0.85, "claude"),
@@ -343,7 +343,7 @@ class TestPipelineOrchestrator:
         # Original measured value preserved.
         assert out.nipple_to_nipple_cm.value_cm == 19.5
         assert out.nipple_to_nipple_cm.source == "claude"
-        # Other fields still get backfilled — the helper is per-field.
+        # Other fields still get backfilled - the helper is per-field.
         assert out.shoulder_to_nipple_cm.source == "anthropometric_estimate"
 
     def test_proportional_backfill_skips_when_anchors_missing(self):
@@ -359,7 +359,7 @@ class TestPipelineOrchestrator:
         assert out.shoulder_to_underbust_cm is None
 
     def test_claude_corrections_apply_to_frozen_dataclass(self, tmp_path):
-        """Regression: Phase C shipped with `setattr(final, …)` against a
+        """Regression: Phase C shipped with `setattr(final, ...)` against a
         `@dataclass(frozen=True)` BodyMeasurements, so every correction
         threw "cannot assign to field" and got swallowed by the broad
         except. The pipeline was silently never applying corrections,
@@ -372,7 +372,7 @@ class TestPipelineOrchestrator:
 
         class FlaggingSilhouette:
             """Returns implausible values that trip the anthropometric
-            check — waist 200cm on a 170cm person is well outside the
+            check - waist 200cm on a 170cm person is well outside the
             0.35-0.65 waist/height band. height_cm must be on the
             BodyMeasurements too so the ratio checks have a denominator."""
 

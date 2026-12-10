@@ -18,7 +18,7 @@ class TestClaudeValidator:
 
 
 class TestEncodeImageCostOptimisation:
-    """Sprint 36 — image preprocessing cuts per-scan Anthropic spend
+    """Sprint 36 - image preprocessing cuts per-scan Anthropic spend
     roughly in half by resizing large phone photos before encoding
     and dropping JPEG quality. Pins the contract so a future "but
     surely we want highest fidelity images?" PR can't silently undo
@@ -26,7 +26,7 @@ class TestEncodeImageCostOptimisation:
     """
 
     def test_small_image_is_not_resized(self):
-        """Already-small images pass through unchanged — no
+        """Already-small images pass through unchanged - no
         unnecessary resize work or quality loss for thumbnails."""
         validator = ClaudeValidator(api_key="real-key")
         small = np.zeros((600, 800, 3), dtype=np.uint8)
@@ -65,7 +65,7 @@ class TestEncodeImageCostOptimisation:
 
     def test_portrait_image_resized_on_height_axis(self):
         """Phone photos held vertically have the height as the long
-        edge; the same rule applies — long edge clamped at 1024."""
+        edge; the same rule applies - long edge clamped at 1024."""
         validator = ClaudeValidator(api_key="real-key")
         portrait = np.zeros((4032, 3024, 3), dtype=np.uint8)
         encoded = validator._encode_image(portrait)
@@ -105,7 +105,7 @@ class TestClaudeValidatorConsentGate:
 
     def test_skips_when_subject_id_is_none_even_with_real_key(self):
         """A real-looking key alone is NOT consent. Without subject_id we
-        must not call Anthropic at all — the validator returns the default
+        must not call Anthropic at all - the validator returns the default
         pass result instead."""
         validator = ClaudeValidator(api_key="YOUR_FAKE_ANT_KEY_for_consent_gate_tests")
         image = np.zeros((100, 100, 3), dtype=np.uint8)
@@ -164,9 +164,9 @@ class TestClaudeValidatorConsentGate:
         m = BodyMeasurements(source="test")
         result = validator.validate(image, m, subject_id="user-abc-123")
 
-        # Anthropic was called …
+        # Anthropic was called ...
         assert "metadata" in captured
-        # … and the consent token was forwarded for retention control
+        # ... and the consent token was forwarded for retention control
         assert captured["metadata"] == {"user_id": "user-abc-123"}
         # Real response parsed correctly
         assert result.raw_response != ""

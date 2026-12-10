@@ -41,12 +41,12 @@ class SMPLBodyFitter:
         if self._model is not None:
             return
         try:
-            # Use the package's own loader — it pulls the matching
+            # Use the package's own loader - it pulls the matching
             # `model_config.yaml` from the checkpoint's parent dir and applies
             # the BBOX_SHAPE / IMAGE_SIZE overrides the model needs. The bare
             # `HMR2.load_from_checkpoint(strict=False)` loaded the weights but
             # left the config as defaults, which produced meshes with broken
-            # proportions — the symptom the user saw as bicep > waist > bust.
+            # proportions - the symptom the user saw as bicep > waist > bust.
             # `torch.load`'s `weights_only=False` is set globally in
             # `fitscan/__init__.py` so this load path doesn't have to
             # enumerate every omegaconf internal for add_safe_globals.

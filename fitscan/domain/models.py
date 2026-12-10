@@ -54,7 +54,7 @@ class BodyMeasurements:
     """
     Full tailor-grade measurement set.
     Derived from professional Ghanaian tailor measurement book
-    (Ladies Measurement — Dress/Skirt/Blouse/Kaba & Slit standard).
+    (Ladies Measurement - Dress/Skirt/Blouse/Kaba & Slit standard).
     """
 
     # ── CIRCUMFERENCES ──────────────────────────────────────────────
@@ -68,7 +68,7 @@ class BodyMeasurements:
     wrist_cm: Optional[SingleMeasurement] = None
     neck_cm: Optional[SingleMeasurement] = None
     thigh_cm: Optional[SingleMeasurement] = None
-    # FS-NIDLO-SMPL-09 — knee + ankle circumferences from SMPL mesh slice
+    # FS-NIDLO-SMPL-09 - knee + ankle circumferences from SMPL mesh slice
     # at the matching landmark y. Previously null because the analyzer
     # only walked the upper-body landmark ratios.
     knee_cm: Optional[SingleMeasurement] = None
@@ -90,7 +90,7 @@ class BodyMeasurements:
     # ── GARMENT LENGTHS ──────────────────────────────────────────────
     height_cm: Optional[SingleMeasurement] = None
     inseam_cm: Optional[SingleMeasurement] = None
-    # FS-NIDLO-SMPL-09 — outseam: hip side-seam to ankle (a key trouser
+    # FS-NIDLO-SMPL-09 - outseam: hip side-seam to ankle (a key trouser
     # cut measurement). waist_to_knee + waist_to_floor support skirt /
     # kaba length defaults. Previously null because nothing in the
     # analyzer computed them.
@@ -198,7 +198,7 @@ class ValidationResult:
     # or returned partial results. Strings stay short + ops-readable.
     # Frontend renders "manual review recommended" badges off these.
     # Currently emitted: "validators_disagree" (rule vs Claude is_valid
-    # diverge — see PipelineOrchestrator._merge_validations).
+    # diverge - see PipelineOrchestrator._merge_validations).
     # (FS-NIDLO-VALID-03)
     degraded_modes: list[str] = field(default_factory=list)
 
@@ -208,9 +208,9 @@ class LandmarkVerdict:
     """Per-landmark verdict from Claude vision (S5).
 
     `verdict`:
-      - "visible_at_xy" — Claude identified the landmark; (x, y) populated
-      - "pose_estimate" — Claude inferred from anatomy; (x, y) is best guess
-      - "occluded_unrecoverable" — even Claude can't place it; (x, y) None
+      - "visible_at_xy" - Claude identified the landmark; (x, y) populated
+      - "pose_estimate" - Claude inferred from anatomy; (x, y) is best guess
+      - "occluded_unrecoverable" - even Claude can't place it; (x, y) None
     """
 
     landmark: str
@@ -221,7 +221,7 @@ class LandmarkVerdict:
 
 @dataclass(frozen=True)
 class LandmarkVerification:
-    """Result of `ClaudeValidator.verify_landmarks` — the layered-AI
+    """Result of `ClaudeValidator.verify_landmarks` - the layered-AI
     verification pass that runs between MediaPipe pose detection and
     measurement computation. Only populated when the pipeline detected
     occluded landmarks AND the caller supplied a consent token (audit

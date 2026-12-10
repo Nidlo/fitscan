@@ -65,7 +65,7 @@ def measure(
         print(json.dumps(result, indent=2))
         return
 
-    table = Table(title=f"Body Measurements — {image.name}")
+    table = Table(title=f"Body Measurements - {image.name}")
     table.add_column("Measurement", style="cyan")
     table.add_column("Value (cm)", style="green")
     table.add_column("Confidence", style="yellow")
@@ -113,7 +113,7 @@ def retention(
 ) -> None:
     """Enforce the avatar retention policy.
 
-    Schedule this via cron / systemd-timer / Celery beat — body scans are
+    Schedule this via cron / systemd-timer / Celery beat - body scans are
     sensitive PII and must not linger past the retention window.
     """
     from datetime import datetime, timedelta, timezone

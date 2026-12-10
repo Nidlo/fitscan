@@ -1,8 +1,8 @@
-"""`fitscan.cli` set-admin-key — bootstrap or rotate `FITSCAN_ADMIN_API_KEY`.
+"""`fitscan.cli` set-admin-key - bootstrap or rotate `FITSCAN_ADMIN_API_KEY`.
 
 Reads / writes the local `.env` so the operator doesn't have to edit
 it by hand after generating a key on the Nidlo admin dashboard. We
-intentionally don't auto-restart Fitscan — that's a deploy concern
+intentionally don't auto-restart Fitscan - that's a deploy concern
 (systemd, supervisor, docker, dev tmux session, etc.) and Fitscan
 operators reasonably want explicit control.
 

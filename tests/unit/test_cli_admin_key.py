@@ -1,6 +1,6 @@
 """Unit tests for the `python -m fitscan.cli set-admin-key` flow.
 
-Direct calls into the command function (no subprocess) — Typer's
+Direct calls into the command function (no subprocess) - Typer's
 runner is fine but adds noise; calling the function with kwargs is
 the cleanest way to assert file mutations.
 """
@@ -63,7 +63,7 @@ def test_ignores_commented_lookalike_lines(tmp_path: Path) -> None:
     set_admin_key("real-key", env_file=env)
 
     text = env.read_text()
-    # The commented line must survive — operators sometimes keep it as a note.
+    # The commented line must survive - operators sometimes keep it as a note.
     assert "# FITSCAN_ADMIN_API_KEY=legacy-commented-out" in text
     # AND the real key was appended (since no uncommented match was found).
     assert "FITSCAN_ADMIN_API_KEY=real-key" in text

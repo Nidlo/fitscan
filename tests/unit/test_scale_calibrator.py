@@ -32,7 +32,7 @@ def make_pose(
 class TestScaleCalibrator:
     calibrator = ScaleCalibrator()
 
-    # ── Numerical regression — from_height ────────────────────────────────
+    # ── Numerical regression - from_height ────────────────────────────────
 
     def test_px_per_cm_175cm_person_in_1000px_image(self):
         """
@@ -49,7 +49,7 @@ class TestScaleCalibrator:
         assert scale.confidence == 0.90
 
     def test_px_per_cm_160cm_person_in_800px_image(self):
-        """Shorter person, smaller image — verify linear scaling holds."""
+        """Shorter person, smaller image - verify linear scaling holds."""
         pose = make_pose(head_y=0.05, ankle_y=0.95, img_h=800)
         scale = self.calibrator.calibrate_from_height(pose, 160.0)
         # pixel height = (0.96 - 0.05) * 800 * 1.07 ≈ 778.2 px
@@ -84,7 +84,7 @@ class TestScaleCalibrator:
         # Must be above the uncorrected value of ≈5.20
         assert (
             scale.pixels_per_cm > 5.20
-        ), "HEAD_CORRECTION_FACTOR not applied — scale too low"
+        ), "HEAD_CORRECTION_FACTOR not applied - scale too low"
 
     def test_raises_on_implausible_height(self):
         pose = make_pose()
@@ -101,7 +101,7 @@ class TestScaleCalibrator:
         with pytest.raises(ScaleCalibrationError, match="50px"):
             self.calibrator.calibrate_from_height(tiny_pose, 175.0)
 
-    # ── Numerical regression — from_reference_object ─────────────────────
+    # ── Numerical regression - from_reference_object ─────────────────────
 
     def _make_rect_image(
         self,
@@ -118,7 +118,7 @@ class TestScaleCalibrator:
     def test_reference_object_returns_correct_scale(self):
         """
         200×200 px rectangle representing a 20 cm reference → 10.0 px/cm.
-        Tolerance ±5 % — contour detection adds a small margin.
+        Tolerance ±5 % - contour detection adds a small margin.
         """
         img = self._make_rect_image(rect_px=200)
         scale = self.calibrator.calibrate_from_reference_object(img, object_cm=20.0)
@@ -136,7 +136,7 @@ class TestScaleCalibrator:
         assert small_ref.pixels_per_cm > large_ref.pixels_per_cm
 
     def test_reference_object_raises_when_no_rect_found(self):
-        """Blank white image — no contour → error."""
+        """Blank white image - no contour → error."""
         blank = np.full((300, 300, 3), 240, dtype=np.uint8)
         with pytest.raises(ScaleCalibrationError, match="reference object"):
             self.calibrator.calibrate_from_reference_object(blank, object_cm=20.0)

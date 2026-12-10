@@ -1,7 +1,7 @@
 {
   "info": {
     "name": "FitScan API",
-    "description": "AI-powered body measurement API.\n\nHow to use:\n1. Run `POST Keys / Register API Key` first\n2. Copy the `api_key` from the response\n3. Set it as the `api_key` collection variable (Edit Collection → Variables)\n4. All other requests will use it automatically via the `X-API-Key` header\n\nBase URL is set as a variable — change `base_url` to switch between local and production.",
+    "description": "AI-powered body measurement API.\n\nHow to use:\n1. Run `POST Keys / Register API Key` first\n2. Copy the `api_key` from the response\n3. Set it as the `api_key` collection variable (Edit Collection → Variables)\n4. All other requests will use it automatically via the `X-API-Key` header\n\nBase URL is set as a variable - change `base_url` to switch between local and production.",
     "version": "0.1.0",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
@@ -91,7 +91,7 @@
             "body": {
               "mode": "formdata",
               "formdata": [
-                { "key": "image", "type": "file", "src": "/path/to/your/photo.jpg", "description": "Person photo — full body, min 720p" },
+                { "key": "image", "type": "file", "src": "/path/to/your/photo.jpg", "description": "Person photo - full body, min 720p" },
                 { "key": "height_cm", "value": "165", "type": "text", "description": "Person's height in cm" },
                 { "key": "gender_profile", "value": "ladies", "type": "text", "description": "ladies | men | children" },
                 { "key": "enable_smpl", "value": "true", "type": "text", "description": "true for accuracy, false for speed" },
@@ -129,7 +129,7 @@
                 { "key": "enable_smpl", "value": "false", "type": "text", "description": "false = faster response" }
               ]
             },
-            "description": "Returns only measurement numbers. No GLB generated. Faster than /measure.\n\nUse this when you only need the numbers — e.g. for size chart matching."
+            "description": "Returns only measurement numbers. No GLB generated. Faster than /measure.\n\nUse this when you only need the numbers - e.g. for size chart matching."
           }
         },
         {
@@ -149,7 +149,7 @@
           }
         },
         {
-          "name": "Measure (async — for production)",
+          "name": "Measure (async - for production)",
           "request": {
             "method": "POST",
             "url": { "raw": "{{base_url}}/api/v1/measure", "host": ["{{base_url}}"], "path": ["api", "v1", "measure"] },

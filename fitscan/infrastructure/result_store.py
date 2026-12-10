@@ -71,7 +71,7 @@ class APIKeyRecord(Base):
 class MeasurementRunRecord(Base):
     """One row per /measure call. Powers the Nidlo admin's
     Fitscan-usage report (RPT-006): measurements/day, p50/p95 latency,
-    error rate. Doesn't store the photo or measurements themselves —
+    error rate. Doesn't store the photo or measurements themselves -
     those are captured in AvatarRecord when the caller opted into mesh
     persistence. This table is purely operational telemetry."""
 
@@ -103,7 +103,7 @@ def record_measurement_run(
     error_kind: str | None = None,
 ) -> None:
     """Append-only telemetry write. Wrapped in try/except so a DB hiccup
-    can never bring down the /measure response — the report is nice to
+    can never bring down the /measure response - the report is nice to
     have, the actual measurement is the product."""
     try:
         latency_ms = max(0, int((completed_at - started_at).total_seconds() * 1000))
@@ -167,8 +167,8 @@ class AvatarStore:
     def delete(self, avatar_id: str) -> bool:
         """Hard-delete an avatar: DB row + parent directory on disk.
 
-        Returns True on success, False if the avatar didn't exist. PII —
-        body scans + 3D meshes are sensitive — is removed irreversibly. The
+        Returns True on success, False if the avatar didn't exist. PII -
+        body scans + 3D meshes are sensitive - is removed irreversibly. The
         right-to-be-forgotten path the platform exposes upstream calls this.
         """
         with Session(engine) as session:
@@ -186,7 +186,7 @@ class AvatarStore:
         for parent in paths_to_clean:
             if parent is None or not parent.exists():
                 continue
-            # Only remove the avatar's own directory — guard against the
+            # Only remove the avatar's own directory - guard against the
             # caller storing into a shared parent by accident.
             if avatar_id in parent.parts:
                 shutil.rmtree(parent, ignore_errors=True)
