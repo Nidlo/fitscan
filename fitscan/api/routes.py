@@ -12,7 +12,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Request, UploadFile
-from fastapi.responses import FileResponse, Response
+from fastapi.responses import Response
 from loguru import logger
 from sqlalchemy.orm import Session
 
@@ -21,13 +21,12 @@ from fitscan.domain.exceptions import ImageQualityError
 from fitscan.infrastructure.image_loader import ImageLoader
 from fitscan.infrastructure.result_store import (
     APIKeyRecord,
-    AvatarStore,
     engine,
     record_measurement_run,
 )
 
 from .dependencies import get_measurement_service, verify_admin_key, verify_api_key
-from .schemas import MeasurementsResponse, OverrideResponse
+from .schemas import MeasurementsResponse
 
 # S-13 / FS-NIDLO-MEAS-04 - `safe_500` shape: clients see a generic
 # message + a `trace_id` they can quote when they file a bug; the full
@@ -63,33 +62,6 @@ _auth = [Depends(verify_api_key)]
 # Hard cap on image upload size - guards against OOM from a single huge JPEG.
 # Default 10MB matches ImageLoader.MAX_FILE_SIZE_MB; override via env.
 _MAX_UPLOAD_BYTES = int(os.getenv("FITSCAN_MAX_UPLOAD_MB", "10")) * 1024 * 1024
-
-
-# Filesystem root for stored avatar artifacts. Any path served via
-# FileResponse() must resolve inside this directory - without this guard,
-# a writable `glb_path` column (via SQLi or a future admin-panel bug)
-# could serve `/etc/passwd`, the SQLite DB itself, or the Anthropic key
-# in `.env`. Audit FS-C9.
-_AVATARS_ROOT = (Path(os.getenv("FITSCAN_DATA_DIR", "data")) / "avatars").resolve()
-
-
-def _resolve_inside_avatars_root(stored_path: str | None) -> Path:
-    """Resolve a DB-stored path and assert it sits inside the avatars root.
-
-    Raises 404 if the path is missing, escapes the root, or doesn't exist
-    on disk. 404 (not 403) so we don't leak whether a row exists with a
-    poisoned path vs. no row at all.
-    """
-    if not stored_path:
-        raise HTTPException(404, "Avatar artifact not found.")
-    candidate = Path(stored_path).resolve()
-    try:
-        candidate.relative_to(_AVATARS_ROOT)
-    except ValueError as exc:
-        raise HTTPException(404, "Avatar artifact not found.") from exc
-    if not candidate.is_file():
-        raise HTTPException(404, "Avatar artifact not found.")
-    return candidate
 
 
 def _upload_tempdir() -> Path:
@@ -281,91 +253,6 @@ def measure_body(
 @router.get("/health")
 async def health():
     return {"status": "ok", "version": "0.1.0"}
-
-
-@router.get("/avatar/{avatar_id}/glb", dependencies=_auth)
-async def get_avatar_glb(avatar_id: str):
-    """Stream the GLB file for a stored avatar."""
-
-    avatar = AvatarStore().get_avatar(avatar_id)
-    if not avatar:
-        raise HTTPException(404, f"Avatar {avatar_id} not found.")
-    glb_path = _resolve_inside_avatars_root(avatar.glb_path)
-    return FileResponse(str(glb_path), media_type="model/gltf-binary")
-
-
-@router.get("/avatar/{avatar_id}/thumbnail", dependencies=_auth)
-async def get_avatar_thumbnail(avatar_id: str):
-    """Return a 512x512 PNG preview of the avatar."""
-
-    avatar = AvatarStore().get_avatar(avatar_id)
-    if not avatar:
-        raise HTTPException(404, f"Avatar {avatar_id} not found.")
-    thumb_path = _resolve_inside_avatars_root(avatar.thumbnail_path)
-    return FileResponse(str(thumb_path), media_type="image/png")
-
-
-@router.delete("/avatar/{avatar_id}", dependencies=_auth, status_code=204)
-async def delete_avatar(avatar_id: str):
-    """Right-to-be-forgotten path: hard-delete avatar DB row + filesystem.
-
-    Called by the upstream platform (Laravel backend) when a user requests
-    deletion of their body-scan data, or by the periodic retention task.
-    """
-
-    if not AvatarStore().delete(avatar_id):
-        raise HTTPException(404, f"Avatar {avatar_id} not found.")
-    return None
-
-
-@router.post("/avatar/{avatar_id}/fit-garment", dependencies=_auth)
-async def fit_garment(
-    avatar_id: str,
-    garment_type: str = Form(..., description="dress|blouse|kaba|skirt|trousers"),
-):
-    """Drape a virtual garment onto a stored avatar. Returns draped GLB."""
-
-    store = AvatarStore()
-    avatar = store.get_avatar(avatar_id)
-    if not avatar:
-        raise HTTPException(404, f"Avatar {avatar_id} not found.")
-    # Lazy: ClothingFitter top-imports trimesh ([ml] extra). Lazy keeps
-    # unit-test path-traversal coverage on routes.py working without
-    # pulling the full ML stack in.
-    from fitscan.avatar.clothing_fitter import ClothingFitter
-
-    fitter = ClothingFitter()
-    output_dir = Path(f"data/avatars/{avatar_id}")
-    output_dir.mkdir(parents=True, exist_ok=True)
-    result = fitter.fit_garment(avatar, garment_type, output_dir)
-    draped = _resolve_inside_avatars_root(str(result.draped_glb_path))
-    return FileResponse(str(draped), media_type="model/gltf-binary")
-
-
-@router.post(
-    "/avatar/{avatar_id}/override",
-    response_model=OverrideResponse,
-    dependencies=_auth,
-)
-async def override_measurements(
-    avatar_id: str,
-    overrides: dict[str, float],
-):
-    """Accept manual measurement corrections via Inverse SMPL."""
-
-    store = AvatarStore()
-    avatar = store.get_avatar(avatar_id)
-    if not avatar:
-        raise HTTPException(404, f"Avatar {avatar_id} not found.")
-    if not overrides:
-        raise HTTPException(400, "No overrides provided.")
-
-    return OverrideResponse(
-        avatar_id=avatar_id,
-        recalculated_measurements={},
-        updated_betas=avatar.betas,
-        convergence_note="Override not yet implemented in this build.",
-    )
 
 
 # ── SaaS API Key Management ─────────────────────────────────────────

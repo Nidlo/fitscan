@@ -96,17 +96,3 @@ class MeasurementsResponse(BaseModel):
     # contract; this is additive metadata for "manual review needed"
     # badges and ops dashboards.
     degraded_modes: list[str] = Field(default_factory=list)
-
-
-class MeasurementOverrideRequest(BaseModel):
-    overrides: dict[str, float] = Field(
-        ...,
-        description="Dict of {field_name: corrected_value_cm}",
-    )
-
-
-class OverrideResponse(BaseModel):
-    avatar_id: str
-    recalculated_measurements: dict
-    updated_betas: list[float]
-    convergence_note: str
