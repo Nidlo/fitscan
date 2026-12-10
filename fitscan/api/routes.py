@@ -11,14 +11,14 @@ import uuid
 from datetime import datetime, timezone
 from pathlib import Path
 
-import cv2
-import numpy as np
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Request, UploadFile
 from fastapi.responses import FileResponse, Response
 from loguru import logger
 from sqlalchemy.orm import Session
 
 from fitscan.config import get_settings
+from fitscan.domain.exceptions import ImageQualityError
+from fitscan.infrastructure.image_loader import ImageLoader
 from fitscan.infrastructure.result_store import (
     APIKeyRecord,
     AvatarStore,
@@ -540,7 +540,6 @@ def measure_avatar_only(
         raise HTTPException(400, "Provide height_cm or reference_object_cm.")
 
     tmp_path = _stream_to_tempfile(image)
-    content = tmp_path.read_bytes()
 
     try:
         # /measure/avatar is the one endpoint that genuinely needs the
@@ -557,10 +556,10 @@ def measure_avatar_only(
         if mesh is None:
             raise HTTPException(500, "3D mesh generation failed.")
 
-        decoded = cv2.imdecode(np.frombuffer(content, np.uint8), cv2.IMREAD_COLOR)
-        if decoded is None:
-            raise HTTPException(400, "Could not decode uploaded image.")
-        source_img = cv2.cvtColor(decoded, cv2.COLOR_BGR2RGB)
+        try:
+            source_img = ImageLoader().load(tmp_path)
+        except ImageQualityError as exc:
+            raise HTTPException(400, str(exc)) from exc
         # Lazy: AvatarGenerator top-imports trimesh ([ml] extra).
         from fitscan.avatar.generator import AvatarGenerator
 
