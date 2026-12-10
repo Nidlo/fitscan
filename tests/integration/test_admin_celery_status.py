@@ -1,7 +1,7 @@
 """Integration tests for the admin-gated Celery status endpoint.
 
 FS-NIDLO-OPS-01 / QA-AD-OPS-010. The endpoint is the Nidlo admin
-Operations panel's window into the Celery + broker health — pinned here
+Operations panel's window into the Celery + broker health - pinned here
 so we can't accidentally regress the auth gate or change the response
 shape without flipping the QA row red.
 """
@@ -31,7 +31,7 @@ class TestAuth:
         self, client: TestClient, monkeypatch: pytest.MonkeyPatch
     ) -> None:
         # An operator who forgets to set the env shouldn't get a silently
-        # public endpoint — we'd rather degrade noisily.
+        # public endpoint - we'd rather degrade noisily.
         monkeypatch.setenv("FITSCAN_ADMIN_API_KEY", "")
         response = client.get("/api/v1/admin/celery/status")
         assert response.status_code == 503
@@ -53,11 +53,11 @@ class TestAuth:
         # Dev-only path: FITSCAN_ALLOW_UNAUTHED_LOCALHOST=true makes
         # the admin endpoints trust any loopback caller. TestClient's
         # default client.host is "testclient" (NOT localhost) so this
-        # exercises both branches — the test ALSO confirms a non-loopback
+        # exercises both branches - the test ALSO confirms a non-loopback
         # host with the bypass enabled still fails (no escalation).
         monkeypatch.setenv("FITSCAN_ALLOW_UNAUTHED_LOCALHOST", "true")
         response = client.get("/api/v1/admin/celery/status")
-        # TestClient is not localhost — bypass should NOT apply.
+        # TestClient is not localhost - bypass should NOT apply.
         assert response.status_code == 401
 
     def test_localhost_bypass_with_loopback_client(
@@ -79,7 +79,7 @@ class TestSuccessShape:
     def test_returns_expected_shape_when_celery_unreachable(
         self, client: TestClient, monkeypatch: pytest.MonkeyPatch
     ) -> None:
-        # No broker / no workers in the test env — the endpoint must
+        # No broker / no workers in the test env - the endpoint must
         # degrade gracefully (sentinel values) rather than 500.
         monkeypatch.setenv("CELERY_BROKER_URL", "redis://127.0.0.1:1/0")
 
@@ -90,7 +90,7 @@ class TestSuccessShape:
         assert response.status_code == 200
         body = response.json()
 
-        # Top-level keys must be stable — the Nidlo admin panel reads them
+        # Top-level keys must be stable - the Nidlo admin panel reads them
         # directly to render the status card.
         assert set(body.keys()) >= {
             "workers",

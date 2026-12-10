@@ -18,7 +18,7 @@ class MeshAnalyzer:
     """Extracts body measurements from a trimesh.Trimesh SMPL mesh."""
 
     # Anthropometric landmark heights (fraction of stature). Bust and
-    # chest sit at slightly different y-levels per gender — the female
+    # chest sit at slightly different y-levels per gender - the female
     # bust line is anatomically below the male chest line. Using a
     # single 0.78 ratio for both made gendered orders measure
     # systematically inconsistent. Values from a fashion-industry
@@ -54,7 +54,7 @@ class MeshAnalyzer:
         "hip": 0.525,
         "thigh": 0.445,
     }
-    # Public alias for back-compat — defaults to ladies (the project's
+    # Public alias for back-compat - defaults to ladies (the project's
     # primary audience). Callers that want gendered behaviour should
     # rely on `_circumference_heights_for(gender_profile)` below.
     CIRCUMFERENCE_HEIGHTS = _CIRCUMFERENCE_HEIGHTS_LADIES
@@ -95,7 +95,7 @@ class MeshAnalyzer:
 
         Expects `mesh` to already be scaled to real-world metres (the
         orchestrator does this via `scale_mesh_to_height` when a user
-        height is available — see audit FS-H13). If the mesh is still in
+        height is available - see audit FS-H13). If the mesh is still in
         template space, every output will cluster around SMPL defaults.
         """
         y_min, y_max = mesh.bounds[0][1], mesh.bounds[1][1]
@@ -152,7 +152,7 @@ class MeshAnalyzer:
         ubw = circ("under_breast", conf=0.80)
         neck = circ("neck", conf=0.87)
         thigh = circ("thigh", conf=0.82)
-        # FS-NIDLO-SMPL-09 — knee + ankle circumferences via direct mesh
+        # FS-NIDLO-SMPL-09 - knee + ankle circumferences via direct mesh
         # slice at the landmark y. These were null until now; the analyzer
         # already had ankle in LANDMARK_HEIGHTS for inseam math but didn't
         # ring-slice the mesh there.
@@ -184,7 +184,7 @@ class MeshAnalyzer:
         nape_to_waist = self._geodesic_nape_to_waist(mesh, m_to_cm)
         hip_depth = vert_dist("waist", "hip_fullest", conf=0.88)
         inseam = vert_dist("crotch", "ankle", conf=0.83)
-        # FS-NIDLO-SMPL-09 — three new tailor-book length fields. outseam
+        # FS-NIDLO-SMPL-09 - three new tailor-book length fields. outseam
         # is the side-seam from hip to ankle (THE measurement for trouser
         # cut). waist_to_knee + waist_to_floor are length defaults for
         # skirt + kaba garments.
@@ -247,7 +247,7 @@ class MeshAnalyzer:
             skirt_length_cm=(skirt_len if gender_profile == "ladies" else None),
             dress_length_cm=(dress_len if gender_profile == "ladies" else None),
             # Slit and cape are designer-elective on top of the body
-            # measurement — never derivable from the mesh alone. Surfacing
+            # measurement - never derivable from the mesh alone. Surfacing
             # the old `(40.0, 0.40, "default")` placeholders made the
             # frontend display them as if they were measured. Now null;
             # the order flow / designer UI prompts for these as ease,
@@ -267,7 +267,7 @@ class MeshAnalyzer:
     ) -> Optional[SingleMeasurement]:
         """Circumference of the mesh at a named LANDMARK_HEIGHTS y. DRY helper
         for `circ()`-style measurements that don't have a matching key in
-        `_CIRCUMFERENCE_HEIGHTS_*` — e.g. knee + ankle, which use the
+        `_CIRCUMFERENCE_HEIGHTS_*` - e.g. knee + ankle, which use the
         skeletal-landmark ratios rather than gendered torso ratios.
         """
         if landmark not in self.LANDMARK_HEIGHTS:
@@ -287,7 +287,7 @@ class MeshAnalyzer:
         """Slice mesh at height y, return perimeter. DRY.
 
         trimesh 4.x makes `Entity.length` a method (it takes vertices), not
-        a property — summing `e.length for e in path2d.entities` raises
+        a property - summing `e.length for e in path2d.entities` raises
         `unsupported operand type(s) for +: 'int' and 'method'`. The
         Path2D-level `.length` IS still a property and gives the same
         total without the per-entity dance.

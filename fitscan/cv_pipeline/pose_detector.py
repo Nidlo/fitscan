@@ -54,7 +54,7 @@ class PoseDetector:
                 min_detection_confidence=self.MIN_DETECTION_CONFIDENCE,
             )
         except ImportError:
-            logger.warning("MediaPipe not available — using stub pose detector.")
+            logger.warning("MediaPipe not available - using stub pose detector.")
             self._pose = None
 
     def detect(self, image: np.ndarray) -> BodyPose:
@@ -91,7 +91,7 @@ class PoseDetector:
     ) -> list[str]:
         """Return the names of landmarks whose MediaPipe `visibility` falls
         below `threshold`. The S5 layered-AI flow feeds these to
-        `ClaudeValidator.verify_landmarks` for vision-based verification —
+        `ClaudeValidator.verify_landmarks` for vision-based verification -
         clothing folds, low-light arms, hair-over-shoulder are exactly the
         cases where MediaPipe's confidence drops below the
         cv-pipeline-trustable bar but a human (or a vision model) can still

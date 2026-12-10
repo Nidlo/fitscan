@@ -1,7 +1,7 @@
-"""S2.5 — `MeasurementService.measure()` surfaces the MediaPipe pose's
+"""S2.5 - `MeasurementService.measure()` surfaces the MediaPipe pose's
 per-landmark coordinates so frontend consumers can render an overlay.
 
-Tests are hermetic — `pipeline.run_with_mesh` is mocked.
+Tests are hermetic - `pipeline.run_with_mesh` is mocked.
 """
 
 from __future__ import annotations
@@ -66,7 +66,7 @@ class TestLandmarksInResponse:
         }
 
     def test_response_omits_landmarks_when_pose_is_none(self):
-        # E.g. pipeline failed pose detection — landmarks key shouldn't
+        # E.g. pipeline failed pose detection - landmarks key shouldn't
         # appear at all (so existing consumers don't see a None and choke).
         mock_pipeline = MagicMock()
         mock_pipeline.run_with_mesh.return_value = PipelineResult(

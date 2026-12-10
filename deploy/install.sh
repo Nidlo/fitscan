@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # FitScan Server Install Script
-# Ubuntu 22.04 LTS — installs FitScan as a standalone service on port 8000
+# Ubuntu 22.04 LTS - installs FitScan as a standalone service on port 8000
 # Usage: sudo bash deploy/install.sh   (run from fitscan/ or scp to server)
 # Run once on a fresh server alongside your StitchHub install.
 
@@ -56,7 +56,7 @@ fi
 # ─── 5. Python venv in fitscan/ ───────────────────────────────────
 log "Setting up Python venv at ${FITSCAN_DIR}/venv..."
 # chumpy's setup.py does `import pip`, which fails under PEP 517 build
-# isolation. The same fix lives in .github/workflows/fitscan-ci.yml —
+# isolation. The same fix lives in .github/workflows/fitscan-ci.yml -
 # install numpy + chumpy outside isolation BEFORE the editable install,
 # so the latter sees chumpy as already-satisfied and doesn't rebuild it.
 sudo -u "${APP_USER}" bash -c "
@@ -65,7 +65,7 @@ sudo -u "${APP_USER}" bash -c "
   venv/bin/pip install --upgrade pip setuptools wheel --quiet
   venv/bin/pip install 'numpy>=1.26,<2' --quiet
   venv/bin/pip install --no-build-isolation 'chumpy>=0.70' --quiet
-  # Production needs the full ML stack — [ml] adds torch / mediapipe /
+  # Production needs the full ML stack - [ml] adds torch / mediapipe /
   # rembg / smplx / hmr2 deps that live outside the base install. The
   # base install alone is enough for the API surface to boot but not
   # for actual measurement runs.
@@ -75,7 +75,7 @@ sudo -u "${APP_USER}" bash -c "
 # ─── 6. Environment file ──────────────────────────────────────────
 if [ ! -f "${FITSCAN_DIR}/.env" ]; then
   sudo -u "${APP_USER}" cp "${FITSCAN_DIR}/.env.example" "${FITSCAN_DIR}/.env"
-  warn "Created ${FITSCAN_DIR}/.env — you MUST set ANTHROPIC_API_KEY"
+  warn "Created ${FITSCAN_DIR}/.env - you MUST set ANTHROPIC_API_KEY"
 fi
 sudo -u "${APP_USER}" sed -i "s|APP_ENV=.*|APP_ENV=production|" "${FITSCAN_DIR}/.env"
 
@@ -130,7 +130,7 @@ EOF
 log "Creating systemd service: fitscan-worker.service..."
 cat > /etc/systemd/system/fitscan-worker.service << EOF
 [Unit]
-Description=FitScan Celery worker (async tasks — retention sweep + future async measurements)
+Description=FitScan Celery worker (async tasks - retention sweep + future async measurements)
 After=network.target postgresql.service redis.service
 
 [Service]
@@ -156,7 +156,7 @@ log "Creating systemd service: fitscan-beat.service..."
 # silently never fire. FS-NIDLO-OPS-07.
 cat > /etc/systemd/system/fitscan-beat.service << EOF
 [Unit]
-Description=FitScan Celery beat (periodic scheduler — retention + quota reset)
+Description=FitScan Celery beat (periodic scheduler - retention + quota reset)
 After=network.target postgresql.service redis.service fitscan-worker.service
 Requires=fitscan-worker.service
 
@@ -202,11 +202,11 @@ echo "                sudo journalctl -u fitscan-beat -f"
 echo "  App path:     ${FITSCAN_DIR}"
 echo ""
 echo -e "${YELLOW}Required next steps:${NC}"
-echo "  1. Edit ${FITSCAN_DIR}/.env — set ANTHROPIC_API_KEY=sk-ant-..."
+echo "  1. Edit ${FITSCAN_DIR}/.env - set ANTHROPIC_API_KEY=sk-ant-..."
 echo "     and FITSCAN_ADMIN_API_KEY (generate via:"
 echo "     sudo -u fitscan ${FITSCAN_DIR}/venv/bin/python -m fitscan.cli set-admin-key)"
 echo "  2. Download SMPL model from https://smpl.is.tue.mpg.de/  (only if"
-echo "     ENABLE_SMPL_FITTING=true — defaults to false since Sprint 36)"
+echo "     ENABLE_SMPL_FITTING=true - defaults to false since Sprint 36)"
 echo "     Place SMPL_NEUTRAL.pkl at ${FITSCAN_DIR}/data/models/smpl/"
 echo "  3. sudo -u fitscan bash -c 'cd ${FITSCAN_DIR} && venv/bin/python scripts/download_models.py'"
 echo "  4. sudo systemctl restart fitscan fitscan-worker fitscan-beat"
@@ -215,6 +215,6 @@ echo "  6. Verify beat is firing: 'sudo journalctl -u fitscan-beat -n 20'"
 echo "     (look for 'Scheduler: Sending due task ...')"
 echo ""
 echo -e "${YELLOW}Add to your StitchHub Nginx config:${NC}"
-echo "  # FitScan is internal — StitchHub calls it at 127.0.0.1:${PORT}"
+echo "  # FitScan is internal - StitchHub calls it at 127.0.0.1:${PORT}"
 echo "  # No public exposure needed unless you want /docs accessible"
 echo ""

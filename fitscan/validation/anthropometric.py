@@ -3,12 +3,12 @@
 Adult human bodies sit inside a fairly narrow proportion band. CAESAR and
 ANSUR II (US Army Anthropometric Survey, public) provide the ground truth;
 the bounds below cover ~99% of adult populations. Anything outside is
-either a measurement error or a non-human body shape — either way, the
+either a measurement error or a non-human body shape - either way, the
 frontend should flag it for manual review rather than display it as gospel.
 
 The pipeline appends `"anthropometric:<field>"` entries to
 `ValidationResult.degraded_modes` for each violation. The frontend reads
-these and renders a "low confidence — please verify" badge on the matching
+these and renders a "low confidence - please verify" badge on the matching
 field. We deliberately don't auto-correct: the user is the source of
 truth, and silently clamping an AI estimate to a population mean would
 hide the underlying model failure.
@@ -59,7 +59,7 @@ RATIO_BOUNDS: dict[str, tuple[float, float]] = {
 # of shape. Violations indicate the mesh fit got the body shape wrong;
 # Phase B's multi-view fitting should largely eliminate these.
 PAIRWISE_INVARIANTS: list[tuple[str, str]] = [
-    # (smaller, larger) — `smaller` must be < `larger`
+    # (smaller, larger) - `smaller` must be < `larger`
     ("wrist_cm", "around_arm_cm"),  # forearm narrows toward wrist
     ("around_arm_cm", "waist_cm"),  # bicep < waist (universal for adults)
     ("ankle_cm", "knee_cm"),  # ankle narrows toward foot
@@ -75,14 +75,14 @@ def check(measurements: BodyMeasurements) -> list[str]:
     """Return `degraded_modes` entries naming each field that violates an
     anthropometric bound. Empty when everything looks plausible.
 
-    Entries are formatted as `"anthropometric:<field>"` — the frontend
+    Entries are formatted as `"anthropometric:<field>"` - the frontend
     splits on `:` to discover which field to flag.
     """
     violations: list[str] = []
 
     height = _value(measurements.height_cm)
     if height is None or height < 50 or height > 250:
-        # No usable height anchor — ratio bounds can't fire. Pairwise
+        # No usable height anchor - ratio bounds can't fire. Pairwise
         # invariants still apply.
         height = None
 
@@ -101,7 +101,7 @@ def check(measurements: BodyMeasurements) -> list[str]:
         if smaller is None or larger is None:
             continue
         if smaller >= larger:
-            # Flag both — the user / FE needs to know either could be wrong.
+            # Flag both - the user / FE needs to know either could be wrong.
             tag_smaller = f"anthropometric:{smaller_field}"
             tag_larger = f"anthropometric:{larger_field}"
             if tag_smaller not in violations:

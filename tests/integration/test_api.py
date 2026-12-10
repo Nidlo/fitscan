@@ -100,7 +100,7 @@ class TestKeyRegistration:
             assert data["monthly_limit"] == limit
 
     def test_register_401_without_admin_header(self):
-        # FS-NIDLO-AUTH-03 — public unauthenticated calls must fail
+        # FS-NIDLO-AUTH-03 - public unauthenticated calls must fail
         # at the gate, before tier validation, before any DB write.
         response = client.post(
             "/api/v1/keys/register",
@@ -126,7 +126,7 @@ class TestKeyRegistration:
 
     def test_register_503_when_admin_env_missing(self, monkeypatch: pytest.MonkeyPatch):
         # An operator who forgets to set FITSCAN_ADMIN_API_KEY in
-        # production must NOT get a silently-public endpoint —
+        # production must NOT get a silently-public endpoint -
         # we'd rather fail noisily.
         monkeypatch.setenv("FITSCAN_ADMIN_API_KEY", "")
         response = client.post(

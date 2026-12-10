@@ -1,20 +1,33 @@
 #!/usr/bin/env python3
 """
-FitScan smoke test — runs against live local API.
+FitScan smoke test - runs against live local API.
 Usage: cd fitscan && python scripts/smoke_test.py
 Requires: make dev running (http://localhost:8000)
 """
-import sys, json
+
+import json
+import sys
 from pathlib import Path
+
 import httpx
 
-BASE    = "http://localhost:8000"
+BASE = "http://localhost:8000"
 FIXTURE = Path("tests/fixtures/sample_front.jpg")
-GREEN   = "\033[0;32m"; RED = "\033[0;31m"; NC = "\033[0m"
+GREEN = "\033[0;32m"
+RED = "\033[0;31m"
+NC = "\033[0m"
 results = []
 
-def ok(name):   results.append((name, True));  print(f"  {GREEN}PASS{NC}  {name}")
-def fail(name, detail=""): results.append((name, False)); print(f"  {RED}FAIL{NC}  {name}" + (f": {detail}" if detail else ""))
+
+def ok(name):
+    results.append((name, True))
+    print(f"  {GREEN}PASS{NC}  {name}")
+
+
+def fail(name, detail=""):
+    results.append((name, False))
+    print(f"  {RED}FAIL{NC}  {name}" + (f": {detail}" if detail else ""))
+
 
 client = httpx.Client(timeout=90)
 
@@ -31,9 +44,14 @@ except Exception as e:
 # 2. Register key
 api_key = None
 try:
-    r = client.post(f"{BASE}/api/v1/keys/register", data={
-        "owner_name": "Smoke Test", "owner_email": "smoke@test.local", "tier": "free"
-    })
+    r = client.post(
+        f"{BASE}/api/v1/keys/register",
+        data={
+            "owner_name": "Smoke Test",
+            "owner_email": "smoke@test.local",
+            "tier": "free",
+        },
+    )
     assert r.status_code == 200
     api_key = r.json()["api_key"]
     assert api_key.startswith("fsk_")
@@ -42,15 +60,18 @@ except Exception as e:
     fail("Register API key", str(e))
 
 # 3. Reject unauthenticated
-# FS-NIDLO-TEST-10 — assertion expects 401, which the verify_api_key
+# FS-NIDLO-TEST-10 - assertion expects 401, which the verify_api_key
 # dependency raises when X-API-Key is missing. Requires
-# FITSCAN_REQUIRE_API_KEY=true (the prod default) — when the local
+# FITSCAN_REQUIRE_API_KEY=true (the prod default) - when the local
 # `make dev` env has it set false, this assertion legitimately fails
 # and that's a hint to the operator: smoke tests should run against
 # a prod-shaped env.
 try:
-    r = client.post(f"{BASE}/api/v1/measure",
-        files={"image": ("x.jpg", b"fake", "image/jpeg")}, data={"height_cm": "165"})
+    r = client.post(
+        f"{BASE}/api/v1/measure",
+        files={"image": ("x.jpg", b"fake", "image/jpeg")},
+        data={"height_cm": "165"},
+    )
     assert r.status_code == 401, (
         f"expected 401 (verify_api_key gate), got {r.status_code}. "
         "If you're hitting this in dev, ensure FITSCAN_REQUIRE_API_KEY=true."
@@ -81,17 +102,25 @@ avatar_id = None
 if FIXTURE.exists():
     try:
         with open(FIXTURE, "rb") as f:
-            r = client.post(f"{BASE}/api/v1/measure",
+            r = client.post(
+                f"{BASE}/api/v1/measure",
                 headers={"X-API-Key": api_key or "fsk_test"},
                 files={"image": ("sample.jpg", f, "image/jpeg")},
-                data={"height_cm": "165", "gender_profile": "ladies",
-                      "enable_smpl": "false", "enable_claude": "false"})
+                data={
+                    "height_cm": "165",
+                    "gender_profile": "ladies",
+                    "enable_smpl": "false",
+                    "enable_claude": "false",
+                },
+            )
         assert r.status_code == 200
         data = r.json()
         assert data["status"] == "success"
         assert "waist_cm" in data and data["waist_cm"]["confidence"] > 0.3
         avatar_id = data.get("avatar_id")
-        ok(f"Measure (waist={data['waist_cm']['value_cm']}cm, conf={data['waist_cm']['confidence']:.2f})")
+        ok(
+            f"Measure (waist={data['waist_cm']['value_cm']}cm, conf={data['waist_cm']['confidence']:.2f})"
+        )
     except Exception as e:
         fail("Measure with fixture", str(e))
 else:
@@ -100,8 +129,10 @@ else:
 # 7. Avatar thumbnail
 if avatar_id:
     try:
-        r = client.get(f"{BASE}/api/v1/avatar/{avatar_id}/thumbnail",
-            headers={"X-API-Key": api_key or "fsk_test"})
+        r = client.get(
+            f"{BASE}/api/v1/avatar/{avatar_id}/thumbnail",
+            headers={"X-API-Key": api_key or "fsk_test"},
+        )
         assert r.status_code == 200
         ok("Avatar thumbnail download")
     except Exception as e:
@@ -109,7 +140,7 @@ if avatar_id:
 
 # Summary
 passed = sum(1 for _, p in results if p)
-total  = len(results)
+total = len(results)
 print()
 if passed == total:
     print(f"{GREEN}All {total} smoke tests passed.{NC}")

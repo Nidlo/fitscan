@@ -122,7 +122,7 @@ class SilhouetteMeasurer:
     # there's no side photo. CAESAR Phase II derived; these are the median
     # silhouette aspect ratios for adults at each anatomical level. The
     # error vs an actual side measurement is typically 20-40% on the
-    # depth dimension — which propagates to 10-20% on the circumference,
+    # depth dimension - which propagates to 10-20% on the circumference,
     # which propagates to 40-60% on the perceived measurement when the
     # ratio is well off for a specific user. That's the single biggest
     # accuracy hole in single-view body measurement.
@@ -148,7 +148,7 @@ class SilhouetteMeasurer:
     ) -> dict[str, float]:
         """Body depth in pixels at each anatomical level.
 
-        Sprint 34 Phase B — when both `side_mask` and `side_pose` are
+        Sprint 34 Phase B - when both `side_mask` and `side_pose` are
         supplied, read DEPTH (the horizontal width of the side silhouette)
         directly at each anatomical y. This is the single biggest
         accuracy unlock for circumference measurements: front-only must
@@ -158,14 +158,14 @@ class SilhouetteMeasurer:
 
         Vertical-position lookup is normalised to each photo's own body
         bbox so cropping / framing differences between the two photos
-        don't matter — we don't assume the camera was at the same
+        don't matter - we don't assume the camera was at the same
         distance.
 
         Falls back to the ratio-based estimate from `_DEPTH_WIDTH_RATIOS`
         when no side mask is supplied OR when the side silhouette at a
         given level fails the sanity check.
         """
-        # Front-only fallback path — same behaviour as pre-Phase B.
+        # Front-only fallback path - same behaviour as pre-Phase B.
         if side_mask is None or side_pose is None:
             return {
                 k: widths.get(k, 0) * self._DEPTH_WIDTH_RATIOS.get(k, 0.65)
@@ -203,7 +203,7 @@ class SilhouetteMeasurer:
             # Sanity bounds: a depth that's narrower than 25% of the front
             # width, OR wider than 200%, is almost certainly a bad
             # silhouette extraction (rembg failure, occlusion, arm-in-
-            # frame). Fall back to the ratio in those cases — better a
+            # frame). Fall back to the ratio in those cases - better a
             # population-mean estimate than a junk one.
             front_w = widths.get(name, 0)
             if (
@@ -252,7 +252,7 @@ class SilhouetteMeasurer:
         self, pose: BodyPose, image_height: int
     ) -> dict[str, float]:
         """Anatomical-landmark y positions in absolute pixel coords for
-        the SIDE photo — mirrors `_extract_horizontal_widths`'s levels
+        the SIDE photo - mirrors `_extract_horizontal_widths`'s levels
         dict so depth lookups land at the same anatomical heights as
         the width lookups."""
         return {
@@ -276,7 +276,7 @@ class SilhouetteMeasurer:
         gender_profile: str = "ladies",
         depth_source: str = "ratio_guess",
     ) -> BodyMeasurements:
-        # Sprint 34 Phase B — when depth came from a real side silhouette
+        # Sprint 34 Phase B - when depth came from a real side silhouette
         # rather than the population-mean ratio, bump baseline confidence
         # (0.68 → 0.80). The fuser uses this to weight silhouette
         # results vs SMPL results; with credible depth, silhouette

@@ -1,6 +1,6 @@
 """
 Computes pixel-per-centimeter scale factor.
-This is the most critical component — all measurements depend on it.
+This is the most critical component - all measurements depend on it.
 Implements IScaleCalibrator.
 """
 
@@ -24,7 +24,7 @@ class ScaleCalibrator:
         "left_foot_index",
         "right_foot_index",
     )
-    # Anthropometric correction — `nose` lands roughly at the bridge,
+    # Anthropometric correction - `nose` lands roughly at the bridge,
     # not crown-of-head. Gordon et al., ANSUR II (2012) puts the
     # nose-to-crown segment at ~6-8% of stature; we apply 1.07 as a
     # mid-range estimate. Replace with a measured-from-pose head-top
@@ -61,13 +61,13 @@ class ScaleCalibrator:
         # into nonsense. Reject explicitly. (FS-NIDLO-CV-01)
         if foot_y <= head_y:
             raise ScaleCalibrationError(
-                "Pose appears inverted — feet detected above the head. "
+                "Pose appears inverted - feet detected above the head. "
                 "Re-take with the camera upright."
             )
         pixel_height = (foot_y - head_y) * self.HEAD_CORRECTION_FACTOR
         if pixel_height < 50:
             raise ScaleCalibrationError(
-                "Person occupies less than 50px height — "
+                "Person occupies less than 50px height - "
                 "image too small or pose incomplete."
             )
         px_per_cm = pixel_height / height_cm

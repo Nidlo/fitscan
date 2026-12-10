@@ -31,7 +31,7 @@ class MeasurementsResponse(BaseModel):
     # Laravel backend, the SDK, third parties) never have to infer the unit
     # from the `_cm` field suffixes. Internal pipeline values are always cm;
     # downstream presentation layers convert to inches / mm at their own
-    # boundary. Adding a new unit here is a contract change — coordinate
+    # boundary. Adding a new unit here is a contract change - coordinate
     # with the backend's UnitConverter and the frontend's preferences store.
     unit: str = "cm"
     # Circumferences
@@ -75,7 +75,7 @@ class MeasurementsResponse(BaseModel):
     # Status
     source: Optional[str] = None
     error: Optional[str] = None
-    # S5 — Claude vision verification of CV landmarks the MediaPipe pose
+    # S5 - Claude vision verification of CV landmarks the MediaPipe pose
     # detector flagged as low-visibility. Populated only when the pipeline
     # detected occluded landmarks AND a `subject_id` consent token was
     # provided. Shape:
@@ -83,15 +83,15 @@ class MeasurementsResponse(BaseModel):
     #       {"verdict": str, "x": float|null, "y": float|null}}}
     # Verdict values: visible_at_xy | pose_estimate | occluded_unrecoverable.
     landmark_verification: Optional[dict] = None
-    # S2.5 — Per-landmark normalized coordinates (0-1) from MediaPipe pose
+    # S2.5 - Per-landmark normalized coordinates (0-1) from MediaPipe pose
     # detection, surfaced so consumers can render an overlay on the
     # source photo. Shape: {<name>: {"x": float, "y": float, "visibility": float}}.
     # Names match `LANDMARK_NAMES` in cv_pipeline.pose_detector.
     landmarks: Optional[dict] = None
-    # FS-NIDLO-VALID-03 — Structured signals about pipeline state the
+    # FS-NIDLO-VALID-03 - Structured signals about pipeline state the
     # frontend can route on without re-deriving from confidence numbers.
     # Empty list when nothing degraded. Currently emitted:
-    #   "validators_disagree" — rule + Claude disagreed on `is_valid`.
+    #   "validators_disagree" - rule + Claude disagreed on `is_valid`.
     # The merged is_valid + recommendation still reflect the historical
     # contract; this is additive metadata for "manual review needed"
     # badges and ops dashboards.

@@ -18,7 +18,6 @@ import json
 import shutil
 import subprocess
 import sys
-import time
 from pathlib import Path
 
 FITSCAN_DIR = Path(__file__).parent.parent
@@ -31,9 +30,17 @@ YELLOW = "\033[0;33m"
 RED = "\033[0;31m"
 NC = "\033[0m"
 
-def log(msg): print(f"{GREEN}[DOCS]{NC} {msg}")
-def warn(msg): print(f"{YELLOW}[WARN]{NC} {msg}")
-def err(msg): print(f"{RED}[ERROR]{NC} {msg}")
+
+def log(msg):
+    print(f"{GREEN}[DOCS]{NC} {msg}")
+
+
+def warn(msg):
+    print(f"{YELLOW}[WARN]{NC} {msg}")
+
+
+def err(msg):
+    print(f"{RED}[ERROR]{NC} {msg}")
 
 
 # ─── Step 1: Add isolated endpoints to routes.py ──────────────────────────────
@@ -44,7 +51,7 @@ MEASUREMENTS_ONLY_ROUTE = '''
     "/measure/measurements",
     response_model=MeasurementsResponse,
     tags=["Measure"],
-    summary="Measurements only — no avatar generated",
+    summary="Measurements only - no avatar generated",
     description="Faster than /measure. Returns only the 24-field measurement JSON. No GLB is generated.",
 )
 async def measure_measurements_only(
@@ -56,7 +63,7 @@ async def measure_measurements_only(
     enable_claude: bool = Form(True),
     service=Depends(get_measurement_service),
 ):
-    """Measurements only — skips avatar generation entirely."""
+    """Measurements only - skips avatar generation entirely."""
     if not height_cm and not reference_object_cm:
         raise HTTPException(400, "Provide height_cm or reference_object_cm.")
     import tempfile
@@ -71,7 +78,7 @@ async def measure_measurements_only(
             reference_object_cm=reference_object_cm,
         )
         response = MeasurementsResponse(status="success", **result)
-        response.avatar_id = None  # explicitly None — no avatar generated
+        response.avatar_id = None  # explicitly None - no avatar generated
         return response
     except Exception as e:
         raise HTTPException(500, str(e))
@@ -82,7 +89,7 @@ async def measure_measurements_only(
 @router.post(
     "/measure/avatar",
     tags=["Measure"],
-    summary="Avatar only — returns GLB binary directly",
+    summary="Avatar only - returns GLB binary directly",
     description="Returns the raw GLB binary. Response Content-Type is model/gltf-binary. No measurements JSON.",
 )
 async def measure_avatar_only(
@@ -92,7 +99,7 @@ async def measure_avatar_only(
     gender_profile: str = Form("ladies"),
     service=Depends(get_measurement_service),
 ):
-    """Avatar only — returns GLB file directly as binary response."""
+    """Avatar only - returns GLB file directly as binary response."""
     from fastapi.responses import Response
     import tempfile
     import numpy as np
@@ -152,11 +159,12 @@ async def measure_avatar_only(
         tmp_path.unlink(missing_ok=True)
 '''
 
+
 def add_isolated_routes():
     """Add measurements-only and avatar-only endpoints to routes.py."""
     content = API_ROUTES.read_text()
     if "/measure/measurements" in content:
-        log("Isolated routes already present in routes.py — skipping.")
+        log("Isolated routes already present in routes.py - skipping.")
         return
     # Append before the last line of the file
     content = content.rstrip() + "\n" + MEASUREMENTS_ONLY_ROUTE + "\n"
@@ -166,6 +174,7 @@ def add_isolated_routes():
 
 # ─── Step 2: Export live OpenAPI schema from running FastAPI ──────────────────
 
+
 def export_live_schema():
     """Start the FastAPI app briefly to export the live OpenAPI schema."""
     log("Exporting live OpenAPI schema from FastAPI...")
@@ -173,12 +182,16 @@ def export_live_schema():
     try:
         result = subprocess.run(
             [
-                sys.executable, "-c",
+                sys.executable,
+                "-c",
                 "import json, sys; sys.path.insert(0, '.'); "
                 "from fitscan.api.main import app; "
-                "print(json.dumps(app.openapi(), indent=2))"
+                "print(json.dumps(app.openapi(), indent=2))",
             ],
-            capture_output=True, text=True, cwd=FITSCAN_DIR, timeout=30
+            capture_output=True,
+            text=True,
+            cwd=FITSCAN_DIR,
+            timeout=30,
         )
         if result.returncode != 0:
             warn(f"Could not export live schema: {result.stderr[:200]}")
@@ -196,6 +209,7 @@ def export_live_schema():
 
 
 # ─── Step 3: Copy static docs files ──────────────────────────────────────────
+
 
 def copy_docs_files():
     """Copy the pre-built HTML, Postman collection to docs/."""
@@ -215,16 +229,17 @@ def copy_docs_files():
     index = DOCS_DIR / "index.html"
     if not index.exists():
         index.write_text(
-            '<!DOCTYPE html><html><head><title>FitScan API Docs</title></head>'
+            "<!DOCTYPE html><html><head><title>FitScan API Docs</title></head>"
             '<body><div id="redoc-container"></div>'
             '<script src="https://cdn.jsdelivr.net/npm/redoc@latest/bundles/redoc.standalone.js"></script>'
             '<script>Redoc.init("openapi.json",{},document.getElementById("redoc-container"))</script>'
-            '</body></html>'
+            "</body></html>"
         )
         log("Created minimal index.html")
 
 
 # ─── Step 4: Add docs route to FastAPI ────────────────────────────────────────
+
 
 def add_docs_static_route():
     """Serve the docs directory as a static route in FastAPI."""
@@ -232,10 +247,10 @@ def add_docs_static_route():
     content = main_py.read_text()
 
     if "StaticFiles" in content and "docs" in content:
-        log("Static docs route already in main.py — skipping.")
+        log("Static docs route already in main.py - skipping.")
         return
 
-    static_mount = '''
+    static_mount = """
 from fastapi.staticfiles import StaticFiles
 from pathlib import Path
 
@@ -243,17 +258,17 @@ from pathlib import Path
 _docs_dir = Path(__file__).parent.parent.parent / "docs"
 if _docs_dir.exists():
     app.mount("/api-docs", StaticFiles(directory=str(_docs_dir), html=True), name="api-docs")
-'''
+"""
     # Insert after app creation
     content = content.replace(
-        'app.include_router(router)',
-        'app.include_router(router)' + static_mount
+        "app.include_router(router)", "app.include_router(router)" + static_mount
     )
     main_py.write_text(content)
     log("API docs will be served at http://localhost:8000/api-docs")
 
 
 # ─── Step 5: Print summary ────────────────────────────────────────────────────
+
 
 def print_summary():
     print()
@@ -265,14 +280,14 @@ def print_summary():
     print(f"  {GREEN}Postman import:{NC}   docs/FitScan.postman_collection.json")
     print()
     print(f"  {YELLOW}To share docs publicly:{NC}")
-    print(f"    Upload docs/ folder to Netlify, Vercel, or GitHub Pages")
-    print(f"    Or share openapi.json at https://editor.swagger.io")
+    print("    Upload docs/ folder to Netlify, Vercel, or GitHub Pages")
+    print("    Or share openapi.json at https://editor.swagger.io")
     print()
     print(f"  {YELLOW}Postman quick start:{NC}")
-    print(f"    1. Open Postman → Import → Upload docs/FitScan.postman_collection.json")
-    print(f"    2. Run 'Keys / Register API Key'")
-    print(f"    3. The api_key is auto-saved to collection variables")
-    print(f"    4. Run any other request")
+    print("    1. Open Postman → Import → Upload docs/FitScan.postman_collection.json")
+    print("    2. Run 'Keys / Register API Key'")
+    print("    3. The api_key is auto-saved to collection variables")
+    print("    4. Run any other request")
     print()
 
 

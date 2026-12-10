@@ -2,7 +2,7 @@
 
 DATABASE_URL is sourced from the environment (matching how
 `fitscan.infrastructure.result_store` resolves it at import time). In CI
-the workflow writes a `.env.test` file before invoking alembic — we load
+the workflow writes a `.env.test` file before invoking alembic - we load
 that explicitly here because alembic doesn't go through Pydantic Settings.
 
 We set `FITSCAN_AUTO_CREATE_TABLES=false` before importing Base so
@@ -28,7 +28,7 @@ try:
     # .env first, .env.test second. Both files exist in production
     # (.env.test is checked into the repo as a CI fixture; .env is the
     # real per-host config). Loading .env.test first meant production
-    # alembic runs against the sqlite default — silent no-op on the
+    # alembic runs against the sqlite default - silent no-op on the
     # real postgres database. CI workflows that want .env.test still
     # work because in CI .env doesn't exist.
     for candidate in (".env", ".env.test"):
@@ -38,7 +38,7 @@ try:
 except ImportError:
     pass
 
-# Suppress result_store's import-time create_all — alembic owns schema here.
+# Suppress result_store's import-time create_all - alembic owns schema here.
 os.environ.setdefault("FITSCAN_AUTO_CREATE_TABLES", "false")
 
 # Import after env loading so the engine binds to the right URL.

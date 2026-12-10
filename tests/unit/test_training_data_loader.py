@@ -1,6 +1,6 @@
 """Pin the JSONL contract between Laravel's exporter + Python's loader.
 
-If either side drifts, these tests fire — that's exactly the contract
+If either side drifts, these tests fire - that's exactly the contract
 boundary we want to protect. The Laravel side has its own tests at
 `backend/tests/Feature/Fitscan/CorrectionExportTest.php`; together
 they bracket the file format from both producer and consumer.
@@ -29,7 +29,7 @@ def _write_jsonl(path: Path, rows: list[dict]) -> None:
 
 @pytest.fixture
 def sample_export(tmp_path: Path) -> Path:
-    """Two rows that mirror the documented JSONL shape — one
+    """Two rows that mirror the documented JSONL shape - one
     corrected, one un-corrected. Same `subject_anon` so the
     grouping test has something to bucket."""
     path = tmp_path / "sample.jsonl"
@@ -114,7 +114,7 @@ class TestLoadJsonl:
         assert len(load_jsonl(path)) == 1
 
     def test_raises_on_malformed_json(self, tmp_path: Path) -> None:
-        # Loud failure on contract violation — silent drop would hide
+        # Loud failure on contract violation - silent drop would hide
         # an export-format regression.
         path = tmp_path / "bad.jsonl"
         path.write_text("{not valid json\n")
@@ -127,7 +127,7 @@ class TestLoadJsonl:
             path,
             [
                 {
-                    # `delta_mm` deliberately omitted — older export
+                    # `delta_mm` deliberately omitted - older export
                     # format that we don't support.
                     "example_id": "x",
                     "subject_anon": "y",
@@ -146,7 +146,7 @@ class TestLoadJsonl:
 class TestIterJsonl:
     def test_streams_lazily(self, sample_export: Path) -> None:
         # iter_jsonl should be a generator we can consume one at a
-        # time — important for files larger than RAM.
+        # time - important for files larger than RAM.
         gen = iter_jsonl(sample_export)
         first = next(gen)
         assert first.section == "upper_body"

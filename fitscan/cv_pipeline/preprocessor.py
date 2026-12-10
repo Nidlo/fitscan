@@ -23,7 +23,7 @@ def _rembg_session() -> Any:
     (FS-NIDLO-SMPL-04)
 
     Catches `SystemExit` explicitly because rembg's `new_session` calls
-    `sys.exit(1)` (not raise) when onnxruntime isn't installed — which
+    `sys.exit(1)` (not raise) when onnxruntime isn't installed - which
     happens in CI / minimal dev installs that don't pin a backend.
     """
     try:
@@ -52,7 +52,7 @@ class ImagePreprocessor:
             pil_img = Image.fromarray(image)
             result = rembg_remove(pil_img, session=session)
             return np.array(result)
-        except Exception as e:  # noqa: BLE001 — defence in depth
+        except Exception as e:  # noqa: BLE001 - defence in depth
             logger.warning("rembg removal failed ({}), using threshold fallback.", e)
             return self._threshold_remove(image)
 

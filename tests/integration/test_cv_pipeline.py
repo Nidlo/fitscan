@@ -1,6 +1,6 @@
 """
 Integration tests using synthetic test images.
-These images are generated programmatically — no external dataset required.
+These images are generated programmatically - no external dataset required.
 """
 
 from pathlib import Path

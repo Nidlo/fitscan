@@ -1,6 +1,6 @@
 """
 Orchestrates the complete measurement pipeline.
-Follows the dependency injection pattern — all dependencies injected.
+Follows the dependency injection pattern - all dependencies injected.
 """
 
 from __future__ import annotations
@@ -33,7 +33,7 @@ class PipelineResult:
     `landmark_verification` is populated only when occluded landmarks
     were detected AND the caller opted in via `subject_id` (S5).
 
-    `pose` is the raw MediaPipe pose detection — surfaced so the API
+    `pose` is the raw MediaPipe pose detection - surfaced so the API
     response can carry per-landmark coordinates for the S2.5 photo
     overlay.
     """
@@ -44,7 +44,7 @@ class PipelineResult:
     thetas: list[float] | None = None
     landmark_verification: LandmarkVerification | None = None
     pose: BodyPose | None = None
-    # FS-NIDLO-VALID-03 — Surface `ValidationResult.degraded_modes`
+    # FS-NIDLO-VALID-03 - Surface `ValidationResult.degraded_modes`
     # at the pipeline boundary so the API response can carry it.
     # Empty list when nothing degraded.
     degraded_modes: list[str] = field(default_factory=list)
@@ -130,7 +130,7 @@ class PipelineOrchestrator:
         let `/measure/measurements` honour the form fields without
         invalidating the cache. (FS-NIDLO-MEAS-05)
 
-        `side_image_path` (Sprint 34 Phase B) — optional side-profile
+        `side_image_path` (Sprint 34 Phase B) - optional side-profile
         photo. When present, the silhouette measurer reads body depth from
         its silhouette mask instead of guessing depth = width × 0.6. This
         is the highest-impact accuracy unlock: a single front photo can't
@@ -150,7 +150,7 @@ class PipelineOrchestrator:
         processed = self._preprocessor.process(image)
         pose = self._pose_detector.detect(processed.original)
 
-        # Sprint 34 Phase B — process the side photo when supplied. We
+        # Sprint 34 Phase B - process the side photo when supplied. We
         # only need its silhouette mask + a usable bounding box; pose
         # detection runs to find head + foot for vertical normalisation.
         # `side_processed_image` is also surfaced for Phase C+ (Claude
@@ -168,7 +168,7 @@ class PipelineOrchestrator:
                     side_pose = self._pose_detector.detect(side_processed.original)
                     side_processed_image = side_processed.original
             except Exception as e:
-                # Don't fail the whole scan on a bad side image — degrade
+                # Don't fail the whole scan on a bad side image - degrade
                 # to front-only with a logged warning. The silhouette
                 # measurer handles `None` side_mask by falling back to
                 # the depth-from-width ratio (status quo pre-Phase-B).
@@ -179,7 +179,7 @@ class PipelineOrchestrator:
                 side_pose = None
                 side_processed_image = None
 
-        # S5 — feed any low-visibility landmarks to Claude for vision-based
+        # S5 - feed any low-visibility landmarks to Claude for vision-based
         # verification BEFORE measurements compute. Consent-gated by
         # subject_id (audit FS-C3); skipped silently when Claude is off
         # or no landmarks are occluded.
@@ -197,11 +197,11 @@ class PipelineOrchestrator:
                     logger.warning(f"Landmark verification skipped: {e}")
                     landmark_verification = None
 
-        # Sprint 35 — Claude estimates the height from the front photo when
+        # Sprint 35 - Claude estimates the height from the front photo when
         # the caller didn't provide height_cm OR a reference object AND
         # explicitly opted into estimation. Cues: door frames, furniture,
         # body proportions, footwear. Returns None if Claude isn't confident
-        # enough (< 0.5) — caller then has to error out, since we've run
+        # enough (< 0.5) - caller then has to error out, since we've run
         # out of scale anchors. The estimated value gets logged so an
         # operator can see what Claude guessed.
         if (
@@ -231,7 +231,7 @@ class PipelineOrchestrator:
         else:
             raise ValueError("Must provide height_cm or reference_object_cm for scale.")
 
-        # Sprint 36 Stage 1 — Claude is the primary measurer. The CV
+        # Sprint 36 Stage 1 - Claude is the primary measurer. The CV
         # measurers (silhouette ellipse-perimeter, SMPL beta-fit) were
         # pulling accuracy DOWN on diverse adult bodies (SMPL betas
         # trained on a thin western distribution routinely inflated
@@ -239,7 +239,7 @@ class PipelineOrchestrator:
         # only as the no-Claude fallback: when consent gate fails, no
         # API key, or Claude errors. SMPL still fits when the avatar
         # route asks for a mesh (smpl_on=True), but its MEASUREMENTS
-        # no longer enter fusion — mesh is for rendering, not for
+        # no longer enter fusion - mesh is for rendering, not for
         # estimating waistlines.
         sources: list[BodyMeasurements] = []
         claude_body: BodyMeasurements | None = None
@@ -272,7 +272,7 @@ class PipelineOrchestrator:
             # carries the same `source='silhouette'` tag so consumers
             # know which path produced it.
             logger.info(
-                "Claude unavailable for measurement — falling back to silhouette"
+                "Claude unavailable for measurement - falling back to silhouette"
             )
             silhouette_result = self._silhouette.measure(
                 processed.silhouette_mask,
@@ -284,7 +284,7 @@ class PipelineOrchestrator:
             )
             sources.append(silhouette_result)
 
-        # SMPL fit produces ONLY the mesh now — its measurements don't
+        # SMPL fit produces ONLY the mesh now - its measurements don't
         # join fusion (that's the whole point of Stage 1). The avatar
         # route consumes `mesh` directly; the measurement route ignores
         # it. Default `enable_smpl=False` everywhere except the avatar
@@ -319,7 +319,7 @@ class PipelineOrchestrator:
 
         final = self._scorer.score(fused, validation, sources)
 
-        # FS-NIDLO-SMPL-09 (Sprint 34 Phase A3) — anthropometric sanity
+        # FS-NIDLO-SMPL-09 (Sprint 34 Phase A3) - anthropometric sanity
         # check against adult-population proportion bounds. Each violation
         # surfaces as `anthropometric:<field>` in degraded_modes so the
         # frontend can flag the specific measurement for manual review.
@@ -327,7 +327,7 @@ class PipelineOrchestrator:
 
         anthropometric_flags = check_anthropometric(final)
 
-        # Sprint 34 Phase C — ask Claude for visual corrections on the
+        # Sprint 34 Phase C - ask Claude for visual corrections on the
         # flagged fields. Only fires when Claude is enabled, an explicit
         # consent token (subject_id) was supplied, and there's at least
         # one flag to correct. Cost-bounded: one Claude call per scan max,
@@ -374,7 +374,7 @@ class PipelineOrchestrator:
         # corrected may now pass; only the still-failing ones stay flagged.
         anthropometric_flags = check_anthropometric(final)
 
-        # Sprint 36 booth-coverage — proportional backfill for the
+        # Sprint 36 booth-coverage - proportional backfill for the
         # bust-relative fields Claude refuses on clothed photos. Without
         # this, the booth's nipple_to_nipple / shoulder_to_nipple /
         # shoulder_to_underbust come back null every time on a typical
@@ -421,7 +421,7 @@ class PipelineOrchestrator:
         Values get `source="anthropometric_estimate"` and `confidence=0.40`
         so downstream consumers (and the FE's low-confidence badge) can
         distinguish derived from directly-measured. Skips when the
-        anchor fields are themselves null — no point hallucinating off
+        anchor fields are themselves null - no point hallucinating off
         nothing.
         """
         from fitscan.domain.models import SingleMeasurement
@@ -481,7 +481,7 @@ class PipelineOrchestrator:
             if "retake" in [rule.recommendation, claude.recommendation]
             else "proceed"
         )
-        # FS-NIDLO-VALID-03 — when rule + Claude disagree on overall
+        # FS-NIDLO-VALID-03 - when rule + Claude disagree on overall
         # is_valid, surface a structured signal so the frontend can
         # render a "manual review recommended" badge. The merged
         # `is_valid` still reflects the combined flagged-fields count

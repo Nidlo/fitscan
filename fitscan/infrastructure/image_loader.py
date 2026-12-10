@@ -26,7 +26,7 @@ class ImageLoader:
         return cv2.cvtColor(image, cv2.COLOR_BGR2RGB)
 
     # Laplacian-variance reference resolution. The blur metric scales
-    # inversely with image dimensions for the same physical sharpness — a
+    # inversely with image dimensions for the same physical sharpness - a
     # sharp 16MP phone photo scores ~20 while a sharp 1MP web upload
     # scores ~200. Downsample to this max-side before measuring so the
     # threshold lands consistently regardless of camera megapixel count.

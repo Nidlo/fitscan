@@ -19,7 +19,7 @@ What it deliberately does NOT do (audit FS-C7):
     exclusively in their canonical files and are code-reviewed.
 
 If you need to regenerate the OpenAPI surface, edit routes.py / schemas.py
-and re-run this script — it observes the result, never produces it.
+and re-run this script - it observes the result, never produces it.
 """
 
 import json

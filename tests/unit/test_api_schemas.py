@@ -38,7 +38,7 @@ class TestMeasurementsResponse:
         assert resp.landmarks is None
 
     def test_landmarks_serialises_when_set(self):
-        # S2.5 — per-landmark normalized coords for the photo overlay
+        # S2.5 - per-landmark normalized coords for the photo overlay
         resp = MeasurementsResponse(
             status="success",
             landmarks={

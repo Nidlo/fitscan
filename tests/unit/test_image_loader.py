@@ -27,7 +27,7 @@ class TestImageLoader:
         assert ok
 
     def test_load_rejects_oversized_file(self, tmp_path):
-        """FS-NIDLO-TEST-09 — ImageLoader.MAX_FILE_SIZE_MB cap. The
+        """FS-NIDLO-TEST-09 - ImageLoader.MAX_FILE_SIZE_MB cap. The
         route already streams + caps at 10MB before this code runs,
         but the loader cap is the second line of defence (called
         from CLI / direct code paths that bypass the route). Pinning

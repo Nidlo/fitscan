@@ -1,7 +1,7 @@
 """Admin-only operational endpoints.
 
 These are gated by `FITSCAN_ADMIN_API_KEY` (shared with the Nidlo backend
-admin panel — separate from the per-tenant `X-API-Key` we issue to
+admin panel - separate from the per-tenant `X-API-Key` we issue to
 measurement clients) so a leaked customer key can't surface
 infrastructure-shaped data like worker counts and queue depth.
 """
@@ -16,7 +16,7 @@ from fastapi import APIRouter, Header, Request
 
 from .dependencies import (
     _check_admin_key,
-)  # noqa: F401 — re-exported for back-compat
+)  # noqa: F401 - re-exported for back-compat
 
 router = APIRouter(prefix="/api/v1/admin", tags=["admin"])
 
@@ -43,7 +43,7 @@ def _gather_celery_status() -> dict[str, Any]:
     """Probe Celery + the broker for live worker / queue stats. Each
     sub-probe is wrapped so a single dead leg (broker unreachable, no
     workers) degrades to a sentinel value instead of failing the whole
-    response — the admin panel needs to know what IS broken, not just
+    response - the admin panel needs to know what IS broken, not just
     "everything is broken".
     """
     # Local import: tasks.py builds a Celery app at import time and pulls
@@ -64,7 +64,7 @@ def _gather_celery_status() -> dict[str, Any]:
         active_tasks = sum(len(v) for v in active.values())
         scheduled = inspect.scheduled() or {}
         scheduled_tasks = sum(len(v) for v in scheduled.values())
-    except Exception:  # noqa: BLE001 — broker dead is the whole point of probing
+    except Exception:  # noqa: BLE001 - broker dead is the whole point of probing
         workers_reachable = False
 
     queue_depth: int | None = None
@@ -101,7 +101,7 @@ def celery_status(
     request: Request,
     x_admin_api_key: Annotated[str | None, Header(alias="X-Admin-API-Key")] = None,
 ) -> dict[str, Any]:
-    """FS-NIDLO-OPS-01 / QA-AD-OPS-010 — Returns worker + queue + beat
+    """FS-NIDLO-OPS-01 / QA-AD-OPS-010 - Returns worker + queue + beat
     health for the Nidlo admin's Operations panel. Read-only."""
     _verify_admin_key(x_admin_api_key, request=request)
     return _gather_celery_status()
@@ -109,7 +109,7 @@ def celery_status(
 
 def _gather_usage(start: datetime, end: datetime) -> dict[str, Any]:
     """Aggregate measurement_runs over [start, end). All math runs in
-    SQL — the table can grow into millions of rows over a year and we
+    SQL - the table can grow into millions of rows over a year and we
     don't want to ship them all to Python just to take a median."""
     from sqlalchemy import case, func
 
@@ -145,7 +145,7 @@ def _gather_usage(start: datetime, end: datetime) -> dict[str, Any]:
         successful = base.filter(MeasurementRunRecord.success.is_(True)).count()
         error_rate = round((total - successful) / total, 4)
 
-        # Average latency: only over successful runs — failures often fail
+        # Average latency: only over successful runs - failures often fail
         # fast and skew the mean down. The QA spec says "average latency"
         # which operators read as "how long does a real measurement take".
         avg_latency = (
@@ -245,9 +245,9 @@ def usage(
     x_admin_api_key: Annotated[str | None, Header(alias="X-Admin-API-Key")] = None,
     days: int = 30,
 ) -> dict[str, Any]:
-    """FS-NIDLO-OPS-01 / QA-AD-RPT-006 — Per-day measurement counts +
+    """FS-NIDLO-OPS-01 / QA-AD-RPT-006 - Per-day measurement counts +
     latency + error breakdown over the trailing `days` window (default
-    30). Anthropic spend is intentionally NOT included here — it lives
+    30). Anthropic spend is intentionally NOT included here - it lives
     in Anthropic's billing console and is linked from the admin
     report's footer."""
     _verify_admin_key(x_admin_api_key, request=request)

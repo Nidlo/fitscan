@@ -2,7 +2,7 @@
 
 Tiny HTTP wrapper over Resend's REST API. The fitscan service has only
 a handful of email touchpoints (measurement-complete confirmation,
-retention-purge notice) — wiring up a Mail framework would be overkill.
+retention-purge notice) - wiring up a Mail framework would be overkill.
 This file is the whole email surface.
 
 The client is a no-op when `RESEND_API_KEY` is empty so a fresh
@@ -19,7 +19,7 @@ Usage::
         html="<p>...</p>",
     )
 
-Synchronous on purpose — `httpx.Client` is what the rest of the
+Synchronous on purpose - `httpx.Client` is what the rest of the
 infrastructure layer uses, and adding async would force every caller
 to be inside a coroutine. The send is fast and rare; sync is fine.
 """
@@ -74,7 +74,7 @@ class ResendClient:
     ) -> str | None:
         """Send a single transactional email. Returns the Resend
         message id on success, None on no-op (no API key) or a recorded
-        failure. Failures are logged at WARNING — fitscan emails are
+        failure. Failures are logged at WARNING - fitscan emails are
         nice-to-have, not part of the measurement contract."""
         if not self._api_key:
             logger.info(

@@ -3,7 +3,7 @@
   "info": {
     "title": "FitScan API",
     "version": "0.1.0",
-    "description": "AI-powered body measurement API for the fashion industry.\n\nFitScan takes a photograph of a person and returns precise body measurements in centimetres, a 3D avatar (GLB file), or both — depending on the endpoint you call.\n\n## Authentication\nAll endpoints (except `/health` and `/keys/register`) require an API key in the request header:\n```\nX-API-Key: fsk_your_key_here\n```\n\n## Endpoints at a glance\n| Endpoint | Returns |\n|---|---|\n| `POST /measure` | Measurements + avatar |\n| `POST /measure/measurements` | Measurements only |\n| `POST /measure/avatar` | Avatar GLB only |\n| `POST /avatar/{id}/override` | Corrected measurements + new avatar |\n| `POST /avatar/{id}/fit-garment` | Avatar wearing a garment |\n| `GET /avatar/{id}/glb` | Download GLB binary |\n| `GET /avatar/{id}/thumbnail` | Download PNG preview |\n\n## Base URLs\n| Environment | URL |\n|---|---|\n| Local development | `http://localhost:8000` |\n| Production | `https://api.yourdomain.com` |\n\n## Measurement profiles\n- `ladies` — 24 fields including bust, kaba length, nape-to-waist, slit length\n- `men` — common fields + chest (no bust, kaba, slit, cape)\n- `children` — common fields with child-range bounds",
+    "description": "AI-powered body measurement API for the fashion industry.\n\nFitScan takes a photograph of a person and returns precise body measurements in centimetres, a 3D avatar (GLB file), or both - depending on the endpoint you call.\n\n## Authentication\nAll endpoints (except `/health` and `/keys/register`) require an API key in the request header:\n```\nX-API-Key: fsk_your_key_here\n```\n\n## Endpoints at a glance\n| Endpoint | Returns |\n|---|---|\n| `POST /measure` | Measurements + avatar |\n| `POST /measure/measurements` | Measurements only |\n| `POST /measure/avatar` | Avatar GLB only |\n| `POST /avatar/{id}/override` | Corrected measurements + new avatar |\n| `POST /avatar/{id}/fit-garment` | Avatar wearing a garment |\n| `GET /avatar/{id}/glb` | Download GLB binary |\n| `GET /avatar/{id}/thumbnail` | Download PNG preview |\n\n## Base URLs\n| Environment | URL |\n|---|---|\n| Local development | `http://localhost:8000` |\n| Production | `https://api.yourdomain.com` |\n\n## Measurement profiles\n- `ladies` - 24 fields including bust, kaba length, nape-to-waist, slit length\n- `men` - common fields + chest (no bust, kaba, slit, cape)\n- `children` - common fields with child-range bounds",
     "contact": {
       "name": "FitScan Support",
       "url": "https://yourdomain.com",
@@ -55,7 +55,7 @@
       "post": {
         "tags": ["Keys"],
         "summary": "Register for an API key",
-        "description": "Register for a FitScan API key. The key is returned once and cannot be retrieved again — store it securely.\n\n**Free tier:** 50 measurements per month\n**Pro tier:** 1,000 measurements per month",
+        "description": "Register for a FitScan API key. The key is returned once and cannot be retrieved again - store it securely.\n\n**Free tier:** 50 measurements per month\n**Pro tier:** 1,000 measurements per month",
         "operationId": "registerApiKey",
         "requestBody": {
           "required": true,
@@ -111,7 +111,7 @@
       "post": {
         "tags": ["Measure"],
         "summary": "Measure + avatar (both)",
-        "description": "Submit a photo and receive both the full body measurements and a 3D avatar GLB file.\n\n**Processing time:** 20–40 seconds with SMPL enabled, 3–8 seconds without.\n\nFor long-running jobs, use `generate_async=true` which returns a `task_id` immediately — poll `/jobs/{task_id}` for the result.",
+        "description": "Submit a photo and receive both the full body measurements and a 3D avatar GLB file.\n\n**Processing time:** 20-40 seconds with SMPL enabled, 3-8 seconds without.\n\nFor long-running jobs, use `generate_async=true` which returns a `task_id` immediately - poll `/jobs/{task_id}` for the result.",
         "operationId": "measureBoth",
         "security": [{ "ApiKeyAuth": [] }],
         "requestBody": {
@@ -291,7 +291,7 @@
       "post": {
         "tags": ["Avatar"],
         "summary": "Override measurements and recalculate",
-        "description": "Submit manual measurement corrections. FitScan runs **Inverse SMPL** optimisation — adjusting the body shape parameters to match your corrections, then recalculates all 24 measurements from the updated body shape.\n\nThis is how a tailor corrects AI measurements: if the AI says wrist is 15cm but the tape measure says 10cm, submit `{\"wrist_cm\": 10.0}` and all related measurements are updated consistently.\n\n**Processing time:** 15–30 seconds.",
+        "description": "Submit manual measurement corrections. FitScan runs **Inverse SMPL** optimisation - adjusting the body shape parameters to match your corrections, then recalculates all 24 measurements from the updated body shape.\n\nThis is how a tailor corrects AI measurements: if the AI says wrist is 15cm but the tape measure says 10cm, submit `{\"wrist_cm\": 10.0}` and all related measurements are updated consistently.\n\n**Processing time:** 15-30 seconds.",
         "operationId": "overrideMeasurements",
         "security": [{ "ApiKeyAuth": [] }],
         "parameters": [{ "$ref": "#/components/parameters/AvatarId" }],
@@ -369,7 +369,7 @@
             "description": "Draped GLB binary returned",
             "headers": {
               "X-Fit-Quality": {
-                "description": "Garment fit quality score 0.0–1.0",
+                "description": "Garment fit quality score 0.0-1.0",
                 "schema": { "type": "number" }
               }
             },
@@ -503,7 +503,7 @@
           "enable_smpl": {
             "type": "boolean",
             "default": true,
-            "description": "Enable SMPL 3D body fitting. More accurate but slower (20–40s). Set false for fast mode (3–8s)."
+            "description": "Enable SMPL 3D body fitting. More accurate but slower (20-40s). Set false for fast mode (3-8s)."
           },
           "enable_claude": {
             "type": "boolean",
@@ -534,7 +534,7 @@
             "type": "number",
             "minimum": 0,
             "maximum": 1,
-            "description": "0.85–1.0 = use directly. 0.70–0.85 = good. 0.50–0.70 = moderate. Below 0.50 = retake photo.",
+            "description": "0.85-1.0 = use directly. 0.70-0.85 = good. 0.50-0.70 = moderate. Below 0.50 = retake photo.",
             "example": 0.85
           },
           "source": {
@@ -633,7 +633,7 @@
     },
     "responses": {
       "BadRequest": {
-        "description": "Bad request — missing required fields or invalid values",
+        "description": "Bad request - missing required fields or invalid values",
         "content": {
           "application/json": {
             "schema": { "$ref": "#/components/schemas/ErrorResponse" },
