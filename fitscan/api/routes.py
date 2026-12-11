@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import hashlib
 import os
+import re
 import secrets
 import tempfile
 import time
@@ -62,6 +63,18 @@ _auth = [Depends(verify_api_key)]
 # Hard cap on image upload size - guards against OOM from a single huge JPEG.
 # Default 10MB matches ImageLoader.MAX_FILE_SIZE_MB; override via env.
 _MAX_UPLOAD_BYTES = int(os.getenv("FITSCAN_MAX_UPLOAD_MB", "10")) * 1024 * 1024
+
+
+_SUBJECT_ID = re.compile(r"^[A-Za-z0-9-]{8,64}$")
+
+
+def _check_subject_id(subject_id: str | None) -> None:
+    """The subject is the caller's opaque consent id for this photo. It is
+    forwarded to the AI vendor as `metadata.user_id`, so anything other
+    than a short opaque id (an email, free text, a huge string) is refused
+    rather than passed on."""
+    if subject_id is not None and not _SUBJECT_ID.match(subject_id):
+        raise HTTPException(400, "subject_id must be an opaque id.")
 
 
 def _upload_tempdir() -> Path:
@@ -193,6 +206,7 @@ def measure_body(
     ),
     service=Depends(get_measurement_service),
 ):
+    _check_subject_id(subject_id)
     started_at = datetime.now(timezone.utc)
     error_kind: str | None = None
 
@@ -376,10 +390,10 @@ def measure_measurements_only(
 ):
     """Measurements only - skips avatar generation entirely.
 
-    `gender_profile`, `enable_smpl`, and `enable_claude` are now wired
-    through to the pipeline (FS-NIDLO-MEAS-05). Previously they were
-    accepted as form fields but silently dropped on this route.
+    `gender_profile`, `enable_smpl`, and `enable_claude` are wired through
+    to the pipeline.
     """
+    _check_subject_id(subject_id)
     if not height_cm and not reference_object_cm:
         raise HTTPException(400, "Provide height_cm or reference_object_cm.")
     tmp_path = _stream_to_tempfile(image)
@@ -423,6 +437,7 @@ def measure_avatar_only(
     service=Depends(get_measurement_service),
 ):
     """Avatar only - returns GLB file directly as binary response."""
+    _check_subject_id(subject_id)
     if not height_cm and not reference_object_cm:
         raise HTTPException(400, "Provide height_cm or reference_object_cm.")
 
