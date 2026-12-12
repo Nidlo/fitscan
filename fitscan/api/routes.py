@@ -18,7 +18,11 @@ from loguru import logger
 from sqlalchemy.orm import Session
 
 from fitscan.config import get_settings
-from fitscan.domain.exceptions import ImageQualityError
+from fitscan.domain.exceptions import (
+    ImageQualityError,
+    PoseDetectionError,
+    ScaleCalibrationError,
+)
 from fitscan.infrastructure.image_loader import ImageLoader
 from fitscan.infrastructure.result_store import (
     APIKeyRecord,
@@ -55,6 +59,40 @@ def _safe_500(probe: str, exc: BaseException) -> HTTPException:
         status_code=500,
         detail={"message": _PIPELINE_FAILED_MESSAGE, "trace_id": trace_id},
     )
+
+
+# Problems the user fixes by retaking the photo or adding their height.
+# They answer 422 with a message safe to show and a stable code; anything
+# else is still a 500 with a trace id.
+_RETAKE_ERRORS: dict[type[Exception], tuple[str, str]] = {
+    ImageQualityError: (
+        "image_quality",
+        "Retake the photo: it is too dark, blurry or small. Use good light "
+        "and hold the phone steady.",
+    ),
+    PoseDetectionError: (
+        "pose_not_found",
+        "Retake the photo: we couldn't see your whole body. Stand facing the "
+        "camera with your head and feet in the frame.",
+    ),
+    ScaleCalibrationError: (
+        "scale_unavailable",
+        "We couldn't work out your size from the photo. Enter your height, "
+        "or keep the reference object fully in the photo.",
+    ),
+}
+
+
+def _retake_error(exc: BaseException) -> HTTPException | None:
+    for error_type, (code, message) in _RETAKE_ERRORS.items():
+        if isinstance(exc, error_type):
+            logger.info(
+                "fitscan_retake code={code} reason={reason}", code=code, reason=str(exc)
+            )
+            return HTTPException(
+                status_code=422, detail={"message": message, "code": code}
+            )
+    return None
 
 
 # Reusable dependency list for routes that require API-key auth.
@@ -248,6 +286,10 @@ def measure_body(
             error_kind = error_kind or "pipeline"
             raise
         except Exception as e:
+            retake = _retake_error(e)
+            if retake is not None:
+                error_kind = "retake"
+                raise retake from e
             error_kind = "pipeline"
             raise _safe_500("measure", e) from e
         finally:
@@ -413,7 +455,7 @@ def measure_measurements_only(
     except HTTPException:
         raise
     except Exception as e:
-        raise _safe_500("measure_measurements", e) from e
+        raise (_retake_error(e) or _safe_500("measure_measurements", e)) from e
     finally:
         tmp_path.unlink(missing_ok=True)
 
@@ -490,6 +532,6 @@ def measure_avatar_only(
     except HTTPException:
         raise
     except Exception as e:
-        raise _safe_500("measure_avatar", e) from e
+        raise (_retake_error(e) or _safe_500("measure_avatar", e)) from e
     finally:
         tmp_path.unlink(missing_ok=True)

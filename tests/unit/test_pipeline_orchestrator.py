@@ -4,7 +4,7 @@ import numpy as np
 import pytest
 
 from fitscan.application.pipeline_orchestrator import PipelineOrchestrator
-from fitscan.domain.exceptions import ImageQualityError
+from fitscan.domain.exceptions import ImageQualityError, ScaleCalibrationError
 from fitscan.domain.models import (
     BodyMeasurements,
     BodyPose,
@@ -164,7 +164,7 @@ class TestPipelineOrchestrator:
 
     def test_run_requires_scale_input(self, tmp_path):
         pipeline = self._make_pipeline()
-        with pytest.raises(ValueError, match="Must provide"):
+        with pytest.raises(ScaleCalibrationError, match="could not be estimated"):
             pipeline.run(tmp_path / "test.jpg")
 
     def test_smpl_failure_graceful(self, tmp_path):

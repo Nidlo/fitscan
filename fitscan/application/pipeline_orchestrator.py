@@ -13,7 +13,7 @@ import numpy as np
 from loguru import logger
 
 from fitscan.cv_pipeline.pose_detector import PoseDetector
-from fitscan.domain.exceptions import ImageQualityError
+from fitscan.domain.exceptions import ImageQualityError, ScaleCalibrationError
 from fitscan.domain.models import (
     BodyMeasurements,
     BodyPose,
@@ -229,7 +229,13 @@ class PipelineOrchestrator:
                 image, reference_object_cm
             )
         else:
-            raise ValueError("Must provide height_cm or reference_object_cm for scale.")
+            # Estimation was asked for but gave nothing usable (no consent,
+            # Claude unavailable or not confident). The caller must supply a
+            # scale, so this is the caller's input to fix, not a crash.
+            raise ScaleCalibrationError(
+                "No height or reference object, and the height could not be "
+                "estimated from the photo."
+            )
 
         # Sprint 36 Stage 1 - Claude is the primary measurer. The CV
         # measurers (silhouette ellipse-perimeter, SMPL beta-fit) were
