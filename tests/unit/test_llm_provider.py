@@ -445,7 +445,7 @@ class TestValidatorUsesInjectedProvider:
         m = BodyMeasurements(source="test")
         result = validator.validate(image, m, subject_id="user-xyz")
 
-        assert result.is_valid  # default-pass
+        assert result is None  # no invented verdict
         assert provider.calls == []
 
     def test_consent_gate_still_blocks_without_subject_id(self):

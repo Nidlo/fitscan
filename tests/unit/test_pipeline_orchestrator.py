@@ -203,6 +203,53 @@ class TestPipelineOrchestrator:
 
         assert "validators_disagree" in result.degraded_modes
 
+    def test_no_claude_verdict_leaves_the_rule_result_alone(self, tmp_path):
+        """Without consent (or when Claude fails) there is no Claude
+        verdict. The rule validator's result must stand on its own: no
+        invented pass averaged into the quality score and no false
+        validators_disagree flag."""
+
+        class NoVerdictClaude:
+            def validate(self, image, measurements, subject_id=None):
+                return None
+
+            def verify_landmarks(self, image, occluded, subject_id=None):
+                from fitscan.domain.models import LandmarkVerification
+
+                return LandmarkVerification(verdicts={}, raw_response="")
+
+        class FailingRule:
+            def validate(self, image, measurements):
+                return ValidationResult(
+                    is_valid=False,
+                    flagged_fields=["waist", "hip"],
+                    photo_quality_score=3.0,
+                    quality_issues=["bad_lighting"],
+                    recommendation="retake",
+                    raw_response="rule_fail",
+                )
+
+        captured = {}
+
+        class CapturingScorer:
+            def score(self, measurements, validation, sources):
+                captured["validation"] = validation
+                return measurements
+
+        pipeline = self._make_pipeline(
+            enable_claude=True,
+            claude_validator=NoVerdictClaude(),
+            rule_validator=FailingRule(),
+            confidence_scorer=CapturingScorer(),
+        )
+        result = pipeline.run_with_mesh(tmp_path / "test.jpg", height_cm=170.0)
+
+        validation = captured["validation"]
+        assert validation.photo_quality_score == 3.0
+        assert validation.recommendation == "retake"
+        assert validation.raw_response == "rule_fail"
+        assert "validators_disagree" not in result.degraded_modes
+
     def test_validators_agree_emits_empty_degraded_modes(self, tmp_path):
         """The flip side: when both validators agree on is_valid, no
         degradation flag fires. Pinning the empty default so an

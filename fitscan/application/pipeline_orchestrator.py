@@ -311,12 +311,16 @@ class PipelineOrchestrator:
         if claude_on:
             try:
                 # Body photo is shipped to Anthropic only when subject_id is
-                # supplied (explicit consent). Without it the validator no-ops
-                # and returns a default-pass result.
+                # supplied (explicit consent). Without a Claude verdict the
+                # rule validator's result stands on its own.
                 claude_result = self._claude_validator.validate(
                     image, fused, subject_id=subject_id
                 )
-                validation = self._merge_validations(rule_result, claude_result)
+                validation = (
+                    self._merge_validations(rule_result, claude_result)
+                    if claude_result is not None
+                    else rule_result
+                )
             except Exception as e:
                 logger.warning(f"Claude validation skipped: {e}")
                 validation = rule_result
