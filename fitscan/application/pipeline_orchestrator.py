@@ -308,7 +308,10 @@ class PipelineOrchestrator:
 
         rule_result = self._rule_validator.validate(image, fused)
 
-        if claude_on:
+        # When Claude measured the body itself, asking it to review its own
+        # numbers costs another vision call and adds nothing; the rule
+        # validator still checks them.
+        if claude_on and claude_body is None:
             try:
                 # Body photo is shipped to Anthropic only when subject_id is
                 # supplied (explicit consent). Without a Claude verdict the

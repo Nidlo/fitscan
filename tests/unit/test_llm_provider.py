@@ -86,7 +86,7 @@ class TestAnthropicApiProvider:
                 return _FakeResponse()
 
         class _FakeAnthropic:
-            def __init__(self, api_key=None):
+            def __init__(self, api_key=None, **_kwargs):
                 self.messages = _FakeMessages()
 
         import anthropic
@@ -128,7 +128,7 @@ class TestAnthropicApiProvider:
                 return _FakeResponse()
 
         class _FakeAnthropic:
-            def __init__(self, api_key=None):
+            def __init__(self, api_key=None, **_kwargs):
                 self.messages = _FakeMessages()
 
         import anthropic

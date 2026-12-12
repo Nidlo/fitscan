@@ -279,7 +279,10 @@ class TestPipelineOrchestrator:
                 )
 
         class MeasuringClaude:
+            validate_calls = 0
+
             def validate(self, *args, **kwargs):
+                MeasuringClaude.validate_calls += 1
                 return ValidationResult(True, [], 8.0, [], "proceed", "claude_ok")
 
             def verify_landmarks(self, *args, **kwargs):
@@ -309,6 +312,8 @@ class TestPipelineOrchestrator:
         )
 
         assert result.measurements.waist_cm.value_cm == 95.0
+        # Claude produced these numbers; it is not asked to review them.
+        assert MeasuringClaude.validate_calls == 0
         assert result.measurements.waist_cm.source == "claude"
         assert (
             CountingSilhouette.calls == 0

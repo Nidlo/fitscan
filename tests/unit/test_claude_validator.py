@@ -139,7 +139,7 @@ class TestClaudeValidatorConsentGate:
                 return _FakeResponse()
 
         class _FakeAnthropic:
-            def __init__(self, api_key=None):
+            def __init__(self, api_key=None, **_kwargs):
                 self.messages = _FakeMessages()
 
         # The validator imports `Anthropic` lazily; patch the module-level name

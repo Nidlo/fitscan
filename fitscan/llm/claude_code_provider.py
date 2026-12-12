@@ -365,5 +365,13 @@ class ClaudeCodeProvider:
         event loop is ever present, `asyncio.run` would raise, so the
         coroutine always runs on a fresh loop in a worker thread.
         """
+        from fitscan.config import get_settings  # noqa: PLC0415
+
+        timeout = get_settings().llm_timeout_seconds
+
+        async def _bounded() -> str:
+            # A stalled agent session must not hold the request forever.
+            return await asyncio.wait_for(coro, timeout=timeout)
+
         with ThreadPoolExecutor(max_workers=1) as pool:
-            return pool.submit(asyncio.run, coro).result()
+            return pool.submit(asyncio.run, _bounded()).result()

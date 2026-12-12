@@ -131,7 +131,7 @@ class TestClaudeVerifyLandmarks:
                 return _Resp()
 
         class _FakeAnthropic:
-            def __init__(self, api_key=None):
+            def __init__(self, api_key=None, **_kwargs):
                 self.messages = _FakeMessages()
 
         import anthropic
@@ -180,7 +180,7 @@ class TestClaudeVerifyLandmarks:
                 return _Resp()
 
         class _FakeAnthropic:
-            def __init__(self, api_key=None):
+            def __init__(self, api_key=None, **_kwargs):
                 self.messages = _FakeMessages()
 
         import anthropic
@@ -204,7 +204,7 @@ class TestClaudeVerifyLandmarks:
                 raise RuntimeError("Anthropic 502")
 
         class _FakeAnthropic:
-            def __init__(self, api_key=None):
+            def __init__(self, api_key=None, **_kwargs):
                 self.messages = _FakeMessages()
 
         import anthropic

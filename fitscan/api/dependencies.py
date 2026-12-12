@@ -6,11 +6,13 @@ import hashlib
 import hmac
 import os
 import secrets
+import time
 from datetime import datetime, timezone
 from functools import lru_cache
 from typing import Annotated
 
 from fastapi import Header, HTTPException, Request, status
+from loguru import logger
 from sqlalchemy.orm import Session
 
 from fitscan.application.measurement_service import (
@@ -81,6 +83,13 @@ def verify_api_key(
                 headers={"WWW-Authenticate": "ApiKey"},
             )
 
+        if not _within_rate_limit(key_hash):
+            raise HTTPException(
+                status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+                detail="Too many requests. Try again in a minute.",
+                headers={"Retry-After": "60"},
+            )
+
         if record.usage_this_month >= record.monthly_limit:
             raise HTTPException(
                 status_code=status.HTTP_429_TOO_MANY_REQUESTS,
@@ -90,6 +99,42 @@ def verify_api_key(
         record.usage_this_month += 1  # type: ignore[assignment]
         record.last_used_at = datetime.now(timezone.utc)  # type: ignore[assignment]
         session.commit()
+
+
+def _within_rate_limit(key_hash: str) -> bool:
+    """Count this request against the key's per-minute budget.
+
+    Shared across workers through Redis (the Celery broker). If Redis is
+    unreachable the request is allowed: the monthly quota still applies,
+    and failing closed would take the whole API down with the broker.
+    """
+    from fitscan.config import get_settings  # local import - avoids cold-start cost
+
+    settings = get_settings()
+    limit = settings.rate_limit_per_minute
+    if limit <= 0:
+        return True
+
+    window = int(time.time() // 60)
+    counter = f"fitscan:rate:{key_hash}:{window}"
+    try:
+        client = _rate_limit_redis(settings.celery_broker_url)
+        pipe = client.pipeline()
+        pipe.incr(counter)
+        pipe.expire(counter, 120)
+        count, _ = pipe.execute()
+    except Exception as exc:  # noqa: BLE001 - fail open, see docstring
+        logger.warning(f"rate limit check skipped: {exc}")
+        return True
+
+    return int(count) <= limit
+
+
+@lru_cache(maxsize=1)
+def _rate_limit_redis(url: str):
+    import redis  # local import - only needed when a key is checked
+
+    return redis.Redis.from_url(url, socket_timeout=0.5, socket_connect_timeout=0.5)
 
 
 def _localhost_admin_bypass_enabled() -> bool:
