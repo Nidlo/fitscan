@@ -460,14 +460,18 @@ class ClaudeValidator:
         image: np.ndarray,
         measurements: BodyMeasurements,
         subject_id: str | None = None,
-    ) -> ValidationResult:
+    ) -> ValidationResult | None:
+        """Claude's review of the measurements, or None when Claude gave no
+        verdict (disabled, no consent, unparseable reply or an error). The
+        caller then relies on the rule validator alone; an invented pass
+        would be merged as if Claude had checked the photo."""
         if not self._llm.is_enabled:
-            return self._default_result()
+            return None
         if not subject_id:
             logger.info(
                 "claude validation skipped: no subject_id consent token provided"
             )
-            return self._default_result()
+            return None
 
         try:
             img_b64 = self._encode_image(image)
@@ -515,13 +519,13 @@ class ClaudeValidator:
             )
         except json.JSONDecodeError:
             logger.warning(
-                "Claude returned non-JSON even after fence-stripping. "
-                "Defaulting to proceed."
+                "Claude returned non-JSON even after fence-stripping; "
+                "no Claude verdict."
             )
-            return self._default_result()
+            return None
         except Exception as e:
             logger.warning(f"Claude validation failed: {e}")
-            return self._default_result()
+            return None
 
     def estimate_height(
         self,
@@ -1207,13 +1211,3 @@ class ClaudeValidator:
                         spans.append((start, i))
             i += 1
         return spans
-
-    def _default_result(self) -> ValidationResult:
-        return ValidationResult(
-            is_valid=True,
-            flagged_fields=[],
-            photo_quality_score=7.0,
-            quality_issues=[],
-            recommendation="proceed",
-            raw_response="",
-        )

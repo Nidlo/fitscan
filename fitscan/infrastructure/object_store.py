@@ -47,7 +47,7 @@ class ObjectStore:
             return self._get_s3(key)
 
     def delete(self, key: str) -> None:
-        """Idempotent delete. Used by AvatarStore.delete() and the retention task."""
+        """Idempotent delete."""
         if self._backend == "local":
             self._delete_local(key)
         elif self._backend == "minio":

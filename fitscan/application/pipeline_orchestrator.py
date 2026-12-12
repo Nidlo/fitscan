@@ -13,7 +13,7 @@ import numpy as np
 from loguru import logger
 
 from fitscan.cv_pipeline.pose_detector import PoseDetector
-from fitscan.domain.exceptions import ImageQualityError
+from fitscan.domain.exceptions import ImageQualityError, ScaleCalibrationError
 from fitscan.domain.models import (
     BodyMeasurements,
     BodyPose,
@@ -229,7 +229,13 @@ class PipelineOrchestrator:
                 image, reference_object_cm
             )
         else:
-            raise ValueError("Must provide height_cm or reference_object_cm for scale.")
+            # Estimation was asked for but gave nothing usable (no consent,
+            # Claude unavailable or not confident). The caller must supply a
+            # scale, so this is the caller's input to fix, not a crash.
+            raise ScaleCalibrationError(
+                "No height or reference object, and the height could not be "
+                "estimated from the photo."
+            )
 
         # Sprint 36 Stage 1 - Claude is the primary measurer. The CV
         # measurers (silhouette ellipse-perimeter, SMPL beta-fit) were
@@ -302,15 +308,22 @@ class PipelineOrchestrator:
 
         rule_result = self._rule_validator.validate(image, fused)
 
-        if claude_on:
+        # When Claude measured the body itself, asking it to review its own
+        # numbers costs another vision call and adds nothing; the rule
+        # validator still checks them.
+        if claude_on and claude_body is None:
             try:
                 # Body photo is shipped to Anthropic only when subject_id is
-                # supplied (explicit consent). Without it the validator no-ops
-                # and returns a default-pass result.
+                # supplied (explicit consent). Without a Claude verdict the
+                # rule validator's result stands on its own.
                 claude_result = self._claude_validator.validate(
                     image, fused, subject_id=subject_id
                 )
-                validation = self._merge_validations(rule_result, claude_result)
+                validation = (
+                    self._merge_validations(rule_result, claude_result)
+                    if claude_result is not None
+                    else rule_result
+                )
             except Exception as e:
                 logger.warning(f"Claude validation skipped: {e}")
                 validation = rule_result

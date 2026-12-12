@@ -134,12 +134,13 @@ jobs:
           path: ${{ env.pythonLocation }}
           # Suffix the key with -unit so it stays separate from
           # integration-tests' cache (which adds the [ml] stack on top).
-          # Without the suffix, a unit-tests cache hit could starve the
-          # integration job of the heavy deps.
-          key: py-${{ env.pythonLocation }}-${{ hashFiles('pyproject.toml') }}-unit
+          # The job name leads the key so the prefix fallback can only ever
+          # restore this job's own cache: a fallback that matched the
+          # integration cache once put the whole ML stack into the unit job,
+          # whose pytest process then never exited on the runner.
+          key: py-unit-v2-${{ env.pythonLocation }}-${{ hashFiles('pyproject.toml') }}
           restore-keys: |
-            py-${{ env.pythonLocation }}-${{ hashFiles('pyproject.toml') }}-unit-
-            py-${{ env.pythonLocation }}-
+            py-unit-v2-${{ env.pythonLocation }}-
 
       # Unit tests install [dev] ONLY: no torch / mediapipe / rembg /
       # onnxruntime / smplx / hmr2 deps. The whole ML stack lives in the
@@ -153,7 +154,7 @@ jobs:
         uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         with:
           path: ${{ env.pythonLocation }}
-          key: py-${{ env.pythonLocation }}-${{ hashFiles('pyproject.toml') }}-unit
+          key: py-unit-v2-${{ env.pythonLocation }}-${{ hashFiles('pyproject.toml') }}
 
       # Unit tests use the committed .env.test as-is, so CI and local runs match.
 
@@ -211,10 +212,9 @@ jobs:
         uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         with:
           path: ${{ env.pythonLocation }}
-          key: py-${{ env.pythonLocation }}-${{ hashFiles('pyproject.toml') }}-integration
+          key: py-integration-v2-${{ env.pythonLocation }}-${{ hashFiles('pyproject.toml') }}
           restore-keys: |
-            py-${{ env.pythonLocation }}-${{ hashFiles('pyproject.toml') }}-integration-
-            py-${{ env.pythonLocation }}-
+            py-integration-v2-${{ env.pythonLocation }}-
 
       # chumpy's setup.py does `import pip`, which fails under PEP 517
       # isolation. Pre-install it outside isolation BEFORE the editable
@@ -229,7 +229,7 @@ jobs:
         uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         with:
           path: ${{ env.pythonLocation }}
-          key: py-${{ env.pythonLocation }}-${{ hashFiles('pyproject.toml') }}-integration
+          key: py-integration-v2-${{ env.pythonLocation }}-${{ hashFiles('pyproject.toml') }}
 
       # Start from the committed .env.test and point only the database at the
       # Postgres service. The Anthropic key stays the committed placeholder, so no

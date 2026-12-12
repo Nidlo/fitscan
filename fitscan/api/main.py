@@ -1,6 +1,5 @@
 """FastAPI application entry point."""
 
-import os
 from contextlib import asynccontextmanager
 from pathlib import Path
 
@@ -8,25 +7,18 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 from loguru import logger
-
-# Pillow's default DOS guard is conservative; tighten it to twice the
-# largest sensible camera capture so a malicious decompression bomb fails
-# fast instead of allocating gigabytes (audit FS-C4). Override via env in
-# the unlikely case a real workflow needs more.
-try:
-    from PIL import Image
-
-    Image.MAX_IMAGE_PIXELS = int(
-        os.getenv("FITSCAN_MAX_IMAGE_PIXELS", str(60 * 1024 * 1024))
-    )
-except ImportError:  # Pillow is a dep but defend against import-time issues
-    pass
+from PIL import Image
 
 from fitscan.config import get_settings
+from fitscan.infrastructure.image_loader import MAX_IMAGE_PIXELS
 
 from .admin_routes import router as admin_router
 from .routes import router
 from .style import router as style_router
+
+# Pillow's own decompression-bomb guard uses the same pixel budget as the
+# image loader, so every decode path refuses the same oversized images.
+Image.MAX_IMAGE_PIXELS = MAX_IMAGE_PIXELS
 
 
 # FS-NIDLO-OPS-01 - Sentry init. No-op when SENTRY_DSN is unset (dev /
@@ -72,7 +64,10 @@ async def _lifespan(app: FastAPI):
     SIGKILLed worker doesn't leave a user-uploaded body photo on disk
     indefinitely. The sweep is best-effort and never blocks startup.
     """
+    from .dependencies import assert_production_auth_config
     from .routes import sweep_upload_tempdir
+
+    assert_production_auth_config()
 
     try:
         removed = sweep_upload_tempdir()

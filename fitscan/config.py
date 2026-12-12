@@ -56,7 +56,19 @@ class Settings(BaseSettings):
     confidence_threshold: float = 0.65
     max_image_size_mb: int = 10
 
+    # LLM calls run inside the request; without a bound a stalled call holds
+    # a worker for the SDK default of ten minutes times its retries.
+    llm_timeout_seconds: float = 60.0
+    llm_max_retries: int = 1
+
+    # Scans one worker runs at once. Each is a 20-60 s CPU pipeline; more
+    # in parallel only slows every scan down. Extra requests get a 503.
+    max_concurrent_scans: int = 2
+
     # SaaS
+    # Requests per API key per minute, on top of the monthly quota, so one
+    # caller cannot fan out many expensive scans at once. 0 disables it.
+    rate_limit_per_minute: int = 20
     free_tier_monthly_limit: int = 50
     pro_tier_monthly_limit: int = 1000
     enterprise_tier_monthly_limit: int = 999_999

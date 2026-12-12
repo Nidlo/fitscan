@@ -11,10 +11,7 @@ class TestClaudeValidator:
         validator = ClaudeValidator(api_key="test_key_placeholder")
         image = np.zeros((100, 100, 3), dtype=np.uint8)
         m = BodyMeasurements(source="test")
-        result = validator.validate(image, m)
-        assert result.is_valid
-        assert result.recommendation == "proceed"
-        assert result.photo_quality_score == 7.0
+        assert validator.validate(image, m) is None
 
 
 class TestEncodeImageCostOptimisation:
@@ -82,19 +79,17 @@ class TestEncodeImageCostOptimisation:
         assert max(h, w) == 1024
         assert h > w  # still portrait
 
-    def test_returns_default_with_no_key(self):
+    def test_gives_no_verdict_with_no_key(self):
         validator = ClaudeValidator(api_key=None)
         image = np.zeros((100, 100, 3), dtype=np.uint8)
         m = BodyMeasurements(source="test")
-        result = validator.validate(image, m)
-        assert result.is_valid
+        assert validator.validate(image, m) is None
 
-    def test_returns_default_with_empty_key(self):
+    def test_gives_no_verdict_with_empty_key(self):
         validator = ClaudeValidator(api_key="")
         image = np.zeros((100, 100, 3), dtype=np.uint8)
         m = BodyMeasurements(source="test")
-        result = validator.validate(image, m)
-        assert result.is_valid
+        assert validator.validate(image, m) is None
 
 
 class TestClaudeValidatorConsentGate:
@@ -105,25 +100,18 @@ class TestClaudeValidatorConsentGate:
 
     def test_skips_when_subject_id_is_none_even_with_real_key(self):
         """A real-looking key alone is NOT consent. Without subject_id we
-        must not call Anthropic at all - the validator returns the default
-        pass result instead."""
+        must not call Anthropic at all, and there is no Claude verdict."""
         validator = ClaudeValidator(api_key="YOUR_FAKE_ANT_KEY_for_consent_gate_tests")
         image = np.zeros((100, 100, 3), dtype=np.uint8)
         m = BodyMeasurements(source="test")
         # subject_id omitted intentionally
-        result = validator.validate(image, m)
-        # Default-pass result means no API call was made
-        assert result.is_valid
-        assert result.recommendation == "proceed"
-        assert result.photo_quality_score == 7.0
-        assert result.raw_response == ""
+        assert validator.validate(image, m) is None
 
     def test_skips_when_subject_id_is_empty_string(self):
         validator = ClaudeValidator(api_key="YOUR_FAKE_ANT_KEY_for_consent_gate_tests")
         image = np.zeros((100, 100, 3), dtype=np.uint8)
         m = BodyMeasurements(source="test")
-        result = validator.validate(image, m, subject_id="")
-        assert result.raw_response == ""
+        assert validator.validate(image, m, subject_id="") is None
 
     def test_calls_anthropic_with_metadata_user_id_when_consent_given(
         self, monkeypatch
@@ -151,7 +139,7 @@ class TestClaudeValidatorConsentGate:
                 return _FakeResponse()
 
         class _FakeAnthropic:
-            def __init__(self, api_key=None):
+            def __init__(self, api_key=None, **_kwargs):
                 self.messages = _FakeMessages()
 
         # The validator imports `Anthropic` lazily; patch the module-level name

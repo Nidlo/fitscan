@@ -42,12 +42,12 @@ except ImportError:
 os.environ.setdefault("FITSCAN_AUTO_CREATE_TABLES", "false")
 
 # Import after env loading so the engine binds to the right URL.
-from fitscan.infrastructure.result_store import Base  # noqa: E402
+from fitscan.infrastructure.result_store import Base, sqlalchemy_url  # noqa: E402
 
 config = context.config
 
 # Override the placeholder URL in alembic.ini with the live one.
-db_url = os.environ.get("DATABASE_URL", "sqlite:///./fitscan.db")
+db_url = sqlalchemy_url(os.environ.get("DATABASE_URL", "sqlite:///./fitscan.db"))
 config.set_main_option("sqlalchemy.url", db_url)
 
 if config.config_file_name is not None:
