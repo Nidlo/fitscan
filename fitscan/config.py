@@ -61,6 +61,10 @@ class Settings(BaseSettings):
     llm_timeout_seconds: float = 60.0
     llm_max_retries: int = 1
 
+    # Scans one worker runs at once. Each is a 20-60 s CPU pipeline; more
+    # in parallel only slows every scan down. Extra requests get a 503.
+    max_concurrent_scans: int = 2
+
     # SaaS
     # Requests per API key per minute, on top of the monthly quota, so one
     # caller cannot fan out many expensive scans at once. 0 disables it.

@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import threading
+
 import numpy as np
 from loguru import logger
 
@@ -40,6 +42,9 @@ class PoseDetector:
 
     def __init__(self) -> None:
         self._pose = None
+        # The MediaPipe graph is shared by every request thread in the
+        # worker and is not safe to run concurrently.
+        self._lock = threading.Lock()
 
     def _init_pose(self) -> None:
         if self._pose is not None:
@@ -58,11 +63,12 @@ class PoseDetector:
             self._pose = None
 
     def detect(self, image: np.ndarray) -> BodyPose:
-        self._init_pose()
-        if self._pose is None:
-            raise PoseDetectionError("MediaPipe not installed.")
+        with self._lock:
+            self._init_pose()
+            if self._pose is None:
+                raise PoseDetectionError("MediaPipe not installed.")
 
-        results = self._pose.process(image)
+            results = self._pose.process(image)
         if not results.pose_landmarks:
             raise PoseDetectionError(
                 "No human pose detected. Ensure the full body is visible."

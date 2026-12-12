@@ -7,8 +7,10 @@ import os
 import re
 import secrets
 import tempfile
+import threading
 import time
 import uuid
+from contextlib import contextmanager
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -81,6 +83,25 @@ _RETAKE_ERRORS: dict[type[Exception], tuple[str, str]] = {
         "or keep the reference object fully in the photo.",
     ),
 }
+
+
+_scan_slots = threading.BoundedSemaphore(max(1, get_settings().max_concurrent_scans))
+
+
+@contextmanager
+def _scan_slot():
+    """Run a scan only while this worker has a free slot; otherwise ask the
+    caller to retry shortly rather than queue behind CPU-bound scans."""
+    if not _scan_slots.acquire(timeout=1):
+        raise HTTPException(
+            status_code=503,
+            detail="FitScan is busy. Try again in a moment.",
+            headers={"Retry-After": "15"},
+        )
+    try:
+        yield
+    finally:
+        _scan_slots.release()
 
 
 def _retake_error(exc: BaseException) -> HTTPException | None:
@@ -270,17 +291,18 @@ def measure_body(
             _stream_to_tempfile(side_image) if side_image is not None else None
         )
         try:
-            result = service.measure(
-                image_path=tmp_path,
-                side_image_path=side_tmp_path,
-                height_cm=height_cm,
-                reference_object_cm=reference_object_cm,
-                estimate_height=estimate_height,
-                gender_profile=gender_profile,
-                subject_id=subject_id,
-                enable_smpl=enable_smpl,
-                enable_claude=enable_claude,
-            )
+            with _scan_slot():
+                result = service.measure(
+                    image_path=tmp_path,
+                    side_image_path=side_tmp_path,
+                    height_cm=height_cm,
+                    reference_object_cm=reference_object_cm,
+                    estimate_height=estimate_height,
+                    gender_profile=gender_profile,
+                    subject_id=subject_id,
+                    enable_smpl=enable_smpl,
+                    enable_claude=enable_claude,
+                )
             return MeasurementsResponse(status="success", **result)
         except HTTPException:
             error_kind = error_kind or "pipeline"
@@ -440,15 +462,16 @@ def measure_measurements_only(
         raise HTTPException(400, "Provide height_cm or reference_object_cm.")
     tmp_path = _stream_to_tempfile(image)
     try:
-        result = service.measure(
-            image_path=tmp_path,
-            height_cm=height_cm,
-            reference_object_cm=reference_object_cm,
-            gender_profile=gender_profile,
-            subject_id=subject_id,
-            enable_smpl=enable_smpl,
-            enable_claude=enable_claude,
-        )
+        with _scan_slot():
+            result = service.measure(
+                image_path=tmp_path,
+                height_cm=height_cm,
+                reference_object_cm=reference_object_cm,
+                gender_profile=gender_profile,
+                subject_id=subject_id,
+                enable_smpl=enable_smpl,
+                enable_claude=enable_claude,
+            )
         response = MeasurementsResponse(status="success", **result)
         response.avatar_id = None  # explicitly None - no avatar generated
         return response
@@ -489,14 +512,15 @@ def measure_avatar_only(
         # /measure/avatar is the one endpoint that genuinely needs the
         # SMPL mesh - its whole purpose is to render a GLB. Opt back in
         # explicitly now that the global default is `enable_smpl=False`.
-        result, mesh, betas, thetas = service.measure_with_mesh(
-            image_path=tmp_path,
-            height_cm=height_cm,
-            reference_object_cm=reference_object_cm,
-            gender_profile=gender_profile,
-            subject_id=subject_id,
-            enable_smpl=True,
-        )
+        with _scan_slot():
+            result, mesh, betas, thetas = service.measure_with_mesh(
+                image_path=tmp_path,
+                height_cm=height_cm,
+                reference_object_cm=reference_object_cm,
+                gender_profile=gender_profile,
+                subject_id=subject_id,
+                enable_smpl=True,
+            )
         if mesh is None:
             raise HTTPException(500, "3D mesh generation failed.")
 
