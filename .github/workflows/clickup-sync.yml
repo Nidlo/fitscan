@@ -1,0 +1,125 @@
+name: clickup-sync
+
+# Moves ClickUp tasks along when a pull request changes state. A task is linked to a
+# pull request by a tag on the task, pr-<repo>-<number> (e.g. pr-warp-94), so no task id
+# ever goes into a branch name, commit or PR text.
+#
+#   opened / reopened / ready for review  -> in review
+#   merged into development               -> qa
+#   merged into production                -> done
+#
+# A task never moves backwards (a done task stays done). A ClickUp outage or a missing
+# secret logs a warning and never fails the pull request.
+#
+# Needs: secret CLICKUP_TOKEN and variable CLICKUP_TEAM_ID.
+# Source of truth: .claude/workflows/clickup-sync.yml in the nidlo workspace; copy it
+# unchanged into each repo.
+
+on:
+  pull_request:
+    types: [opened, reopened, ready_for_review, closed]
+  workflow_dispatch:
+    inputs:
+      pr_number:
+        description: Pull request number; tasks tagged pr-<repo>-<number> are matched
+        required: true
+      target_status:
+        description: Status to move matched tasks to
+        required: true
+        default: in review
+      dry_run:
+        description: Only list matched tasks, change nothing
+        type: boolean
+        default: true
+
+permissions: {}
+
+concurrency:
+  group: clickup-sync-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: false
+
+jobs:
+  move-tasks:
+    name: Move ClickUp tasks
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    if: github.event_name == 'workflow_dispatch' || github.event.pull_request.draft == false
+    steps:
+      - name: Update matching tasks
+        env:
+          CLICKUP_TOKEN: ${{ secrets.CLICKUP_TOKEN }}
+          TEAM_ID: ${{ vars.CLICKUP_TEAM_ID }}
+          EVENT: ${{ github.event_name }}
+          ACTION: ${{ github.event.action }}
+          MERGED: ${{ github.event.pull_request.merged }}
+          BASE_REF: ${{ github.event.pull_request.base.ref }}
+          REPO_NAME: ${{ github.event.repository.name }}
+          PR_NUMBER_EVENT: ${{ github.event.pull_request.number }}
+          PR_NUMBER_INPUT: ${{ inputs.pr_number }}
+          STATUS_INPUT: ${{ inputs.target_status }}
+          DRY_RUN: ${{ inputs.dry_run }}
+        run: |
+          set -uo pipefail
+
+          warn() { echo "::warning::$1"; exit 0; }
+
+          [ -n "$CLICKUP_TOKEN" ] && [ -n "$TEAM_ID" ] \
+            || warn "ClickUp secret or variable not set; skipping"
+
+          if [ "$EVENT" = "workflow_dispatch" ]; then
+            pr_number="$PR_NUMBER_INPUT"; target="$STATUS_INPUT"; dry="$DRY_RUN"
+          else
+            pr_number="$PR_NUMBER_EVENT"; dry="false"
+            case "$ACTION" in
+              opened|reopened|ready_for_review) target="in review" ;;
+              closed)
+                [ "$MERGED" = "true" ] || { echo "Closed without merge; nothing to do"; exit 0; }
+                case "$BASE_REF" in
+                  development) target="qa" ;;
+                  production) target="done" ;;
+                  *) echo "Merged into $BASE_REF; no status change"; exit 0 ;;
+                esac ;;
+              *) exit 0 ;;
+            esac
+          fi
+
+          rank() {
+            case "$1" in
+              "to do") echo 0 ;; "in progress"|"blocked"|"needs decision"|"parked") echo 1 ;;
+              "in review") echo 2 ;; "qa") echo 3 ;; "done") echo 4 ;; "closed"|"Closed") echo 5 ;;
+              *) echo 0 ;;
+            esac
+          }
+
+          case "$pr_number" in ''|*[!0-9]*) warn "Pull request number missing or not numeric" ;; esac
+          tag="pr-$(echo "$REPO_NAME" | tr '[:upper:]' '[:lower:]')-$pr_number"
+          tasks=$(curl -sS --fail --max-time 20 -G \
+            -H "Authorization: $CLICKUP_TOKEN" \
+            --data-urlencode "tags[]=$tag" \
+            --data-urlencode "include_closed=true" \
+            --data-urlencode "subtasks=true" \
+            "https://api.clickup.com/api/v2/team/$TEAM_ID/task") || warn "ClickUp lookup failed"
+
+          count=$(echo "$tasks" | jq '.tasks | length')
+          echo "Tasks tagged $tag: $count; target status: $target"
+          [ "$count" -gt 0 ] || exit 0
+
+          echo "$tasks" | jq -r '.tasks[] | [.id, .status.status, .name] | @tsv' |
+          while IFS=$'\t' read -r id current name; do
+            if [ "$(rank "$current")" -ge "$(rank "$target")" ]; then
+              echo "keep  $id ($current) $name"
+              continue
+            fi
+            if [ "$dry" = "true" ]; then
+              echo "would $id ($current -> $target) $name"
+              continue
+            fi
+            body=$(jq -cn --arg s "$target" '{status:$s}')
+            if curl -sS --fail --max-time 20 -X PUT -o /dev/null \
+                 -H "Authorization: $CLICKUP_TOKEN" -H "Content-Type: application/json" \
+                 -d "$body" "https://api.clickup.com/api/v2/task/$id"; then
+              echo "moved $id ($current -> $target) $name"
+            else
+              echo "::warning::Could not move task $id"
+            fi
+          done
