@@ -1,113 +1,31 @@
-"""Celery task integration tests with frozen clock (FS-NIDLO-TEST-03).
+"""Celery task integration tests with a frozen clock.
 
-Pins the contract on the two scheduled tasks the platform depends on:
-- `cleanup_old_avatars` enforces the 30-day retention policy that
-  audit FS-C3 closed.
-- `reset_api_key_quotas` zeroes `usage_this_month` so monthly rate
-  limits don't silently lock keys forever (audit FS-C5).
-
-Both tasks are wired to Celery beat ([fitscan/tasks.py:79](.)) but
-without these tests no run-level safety net catches a regression
-that breaks the side-effect.
+Pins the contract on the scheduled quota reset: `reset_api_key_quotas`
+zeroes `usage_this_month` so monthly rate limits don't lock keys forever.
+The task is wired to Celery beat, but without these tests no run-level
+safety net catches a regression that breaks the side-effect.
 """
 
 from __future__ import annotations
 
-import json
-from datetime import datetime, timedelta, timezone
-from pathlib import Path
-
 import pytest
-from freezegun import freeze_time
 from sqlalchemy.orm import Session
 
-from fitscan.infrastructure.result_store import (
-    APIKeyRecord,
-    AvatarRecord,
-    engine,
-)
-from fitscan.tasks import cleanup_old_avatars, reset_api_key_quotas
+from fitscan.infrastructure.result_store import APIKeyRecord, engine
+from fitscan.tasks import reset_api_key_quotas
 
 
 @pytest.fixture(autouse=True)
 def _wipe_tables():
-    """Each test starts from a clean avatars + api_keys slate so
-    fixtures don't pollute across runs."""
+    """Each test starts from a clean api_keys slate so fixtures don't
+    pollute across runs."""
     with Session(engine) as session:
-        session.query(AvatarRecord).delete()
         session.query(APIKeyRecord).delete()
         session.commit()
     yield
     with Session(engine) as session:
-        session.query(AvatarRecord).delete()
         session.query(APIKeyRecord).delete()
         session.commit()
-
-
-def _seed_avatar(
-    session: Session, avatar_id: str, created_at: datetime, glb_dir: Path
-) -> None:
-    glb_path = glb_dir / f"{avatar_id}.glb"
-    glb_path.write_bytes(b"glTF\x02fake")
-    record = AvatarRecord(
-        avatar_id=avatar_id,
-        gender_profile="ladies",
-        height_cm=170.0,
-        measurements=json.dumps({}),
-        betas=json.dumps([]),
-        thetas=json.dumps([]),
-        glb_path=str(glb_path.resolve()),
-        obj_path=None,
-        thumbnail_path=None,
-        created_at=created_at,
-    )
-    session.add(record)
-
-
-class TestCleanupOldAvatars:
-    def test_removes_only_avatars_past_the_cutoff(self, tmp_path: Path):
-        # Two avatars: one created 40 days ago (past 30-day default),
-        # one created 5 days ago (still inside window).
-        now = datetime(2026, 5, 7, 12, 0, 0, tzinfo=timezone.utc)
-        with freeze_time(now):
-            with Session(engine) as session:
-                _seed_avatar(session, "old-1", now - timedelta(days=40), tmp_path)
-                _seed_avatar(session, "fresh-1", now - timedelta(days=5), tmp_path)
-                session.commit()
-
-            removed = cleanup_old_avatars.run(days=30)
-
-            assert removed == 1
-            with Session(engine) as session:
-                ids = {r.avatar_id for r in session.query(AvatarRecord).all()}
-                assert ids == {"fresh-1"}
-
-    def test_removes_zero_when_all_avatars_are_within_window(self, tmp_path: Path):
-        now = datetime(2026, 5, 7, 12, 0, 0, tzinfo=timezone.utc)
-        with freeze_time(now):
-            with Session(engine) as session:
-                _seed_avatar(session, "fresh-a", now - timedelta(days=1), tmp_path)
-                _seed_avatar(session, "fresh-b", now - timedelta(days=10), tmp_path)
-                session.commit()
-
-            removed = cleanup_old_avatars.run(days=30)
-
-            assert removed == 0
-            with Session(engine) as session:
-                assert session.query(AvatarRecord).count() == 2
-
-    def test_honours_custom_days_arg(self, tmp_path: Path):
-        # 7-day retention - anything older than 7 days goes.
-        now = datetime(2026, 5, 7, 12, 0, 0, tzinfo=timezone.utc)
-        with freeze_time(now):
-            with Session(engine) as session:
-                _seed_avatar(session, "8d-old", now - timedelta(days=8), tmp_path)
-                _seed_avatar(session, "3d-old", now - timedelta(days=3), tmp_path)
-                session.commit()
-
-            removed = cleanup_old_avatars.run(days=7)
-
-            assert removed == 1
 
 
 class TestResetApiKeyQuotas:

@@ -51,3 +51,71 @@ class TestImageLoader:
         # File is well under 10MB; should load without raising.
         loaded = self.loader.load(path)
         assert loaded.shape[:2] == (200, 200)
+
+
+class TestDecompressionBombGuard:
+    """A small compressed file can declare enormous dimensions; the loader
+    must refuse it from the header, before OpenCV allocates the bitmap."""
+
+    @staticmethod
+    def _png(path, width: int, height: int) -> None:
+        import cv2
+
+        cv2.imwrite(str(path), np.zeros((height, width), dtype=np.uint8))
+
+    def test_rejects_declared_size_over_budget_without_decoding(
+        self, tmp_path, monkeypatch
+    ):
+        import cv2
+
+        from fitscan.infrastructure import image_loader
+
+        path = tmp_path / "bomb.png"
+        self._png(path, 640, 480)
+        monkeypatch.setattr(image_loader, "MAX_IMAGE_PIXELS", 640 * 480 - 1)
+
+        def _must_not_decode(*_args, **_kwargs):
+            raise AssertionError("OpenCV decoded an over-budget image")
+
+        monkeypatch.setattr(cv2, "imread", _must_not_decode)
+        with pytest.raises(ImageQualityError, match="too large"):
+            ImageLoader().load(path)
+
+    def test_real_bomb_png_is_refused(self, tmp_path):
+        """A ~100 KB PNG declaring 10000x10000 grey pixels (100 MP)."""
+        import struct
+        import zlib
+
+        width = height = 10_000
+        raw = zlib.compress(b"\x00" * ((width + 1) * height), 9)
+
+        def chunk(kind: bytes, data: bytes) -> bytes:
+            body = kind + data
+            return (
+                struct.pack(">I", len(data))
+                + body
+                + struct.pack(">I", zlib.crc32(body) & 0xFFFFFFFF)
+            )
+
+        png = (
+            b"\x89PNG\r\n\x1a\n"
+            + chunk(b"IHDR", struct.pack(">IIBBBBB", width, height, 8, 0, 0, 0, 0))
+            + chunk(b"IDAT", raw)
+            + chunk(b"IEND", b"")
+        )
+        path = tmp_path / "bomb.png"
+        path.write_bytes(png)
+        assert path.stat().st_size < 1024 * 1024
+        with pytest.raises(ImageQualityError, match="too large"):
+            ImageLoader().load(path)
+
+    def test_accepts_image_within_budget(self, tmp_path):
+        path = tmp_path / "ok.png"
+        self._png(path, 640, 480)
+        assert ImageLoader().load(path).shape[:2] == (480, 640)
+
+    def test_unreadable_file_is_a_quality_error_not_a_crash(self, tmp_path):
+        path = tmp_path / "not-an-image.jpg"
+        path.write_bytes(b"definitely not an image")
+        with pytest.raises(ImageQualityError, match="Could not read"):
+            ImageLoader().load(path)

@@ -135,7 +135,7 @@ dev = [
 # `claude` CLI on PATH (installed separately) and an auth credential (see
 # docs/claude_code.md).
 claude-code = [
-    "claude-agent-sdk>=0.1.0",
+    "claude-agent-sdk>=0.2.190",
 ]
 
 [tool.pytest.ini_options]

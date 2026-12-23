@@ -50,38 +50,6 @@ class FitScanClient:
         r.raise_for_status()
         return r.json()
 
-    def get_avatar_glb(self, avatar_id: str) -> bytes:
-        """Download avatar GLB binary."""
-        r = self._client.get(f"{self.base}/api/v1/avatar/{avatar_id}/glb")
-        r.raise_for_status()
-        return r.content
-
-    def get_avatar_thumbnail(self, avatar_id: str) -> bytes:
-        """Download avatar 512x512 thumbnail PNG."""
-        r = self._client.get(f"{self.base}/api/v1/avatar/{avatar_id}/thumbnail")
-        r.raise_for_status()
-        return r.content
-
-    def fit_garment(self, avatar_id: str, garment_type: str) -> bytes:
-        """Drape a garment on the avatar. Returns combined GLB bytes."""
-        r = self._client.post(
-            f"{self.base}/api/v1/avatar/{avatar_id}/fit-garment",
-            data={"garment_type": garment_type},
-        )
-        r.raise_for_status()
-        return r.content
-
-    def override_measurements(
-        self, avatar_id: str, overrides: dict[str, float]
-    ) -> dict:
-        """Submit manual measurement corrections."""
-        r = self._client.post(
-            f"{self.base}/api/v1/avatar/{avatar_id}/override",
-            json={"overrides": overrides},
-        )
-        r.raise_for_status()
-        return r.json()
-
     def health(self) -> bool:
         try:
             r = self._client.get(f"{self.base}/api/v1/health")

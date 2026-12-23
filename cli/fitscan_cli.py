@@ -104,49 +104,5 @@ def benchmark(
     raise typer.Exit(result.returncode)
 
 
-@app.command()
-def retention(
-    days: int = typer.Option(
-        30, "--days", "-d", help="Delete avatars older than N days"
-    ),
-    dry_run: bool = typer.Option(False, "--dry-run", help="Count without deleting"),
-) -> None:
-    """Enforce the avatar retention policy.
-
-    Schedule this via cron / systemd-timer / Celery beat - body scans are
-    sensitive PII and must not linger past the retention window.
-    """
-    from datetime import datetime, timedelta, timezone
-
-    from sqlalchemy.orm import Session
-
-    from fitscan.infrastructure.result_store import (
-        AvatarRecord,
-        AvatarStore,
-        engine,
-    )
-
-    cutoff = datetime.now(timezone.utc) - timedelta(days=days)
-
-    if dry_run:
-        with Session(engine) as session:
-            count = (
-                session.query(AvatarRecord)
-                .filter(AvatarRecord.created_at < cutoff)
-                .count()
-            )
-        console.print(
-            f"[yellow]dry-run:[/yellow] would delete [bold]{count}[/bold] "
-            f"avatars older than {days}d"
-        )
-        return
-
-    removed = AvatarStore().delete_older_than(days)
-    console.print(
-        f"[green]retention:[/green] deleted [bold]{removed}[/bold] "
-        f"avatars older than {days}d"
-    )
-
-
 if __name__ == "__main__":
     app()

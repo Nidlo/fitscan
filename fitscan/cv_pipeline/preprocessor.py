@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import threading
 from functools import lru_cache
 from typing import Any
 
@@ -35,6 +36,11 @@ def _rembg_session() -> Any:
         return None
 
 
+# One U2Net session per worker, shared by request threads; runs are
+# serialised so two scans never drive it at once.
+_rembg_lock = threading.Lock()
+
+
 class ImagePreprocessor:
     """Removes background, extracts silhouette, normalises image."""
 
@@ -50,7 +56,8 @@ class ImagePreprocessor:
             from rembg import remove as rembg_remove
 
             pil_img = Image.fromarray(image)
-            result = rembg_remove(pil_img, session=session)
+            with _rembg_lock:
+                result = rembg_remove(pil_img, session=session)
             return np.array(result)
         except Exception as e:  # noqa: BLE001 - defence in depth
             logger.warning("rembg removal failed ({}), using threshold fallback.", e)

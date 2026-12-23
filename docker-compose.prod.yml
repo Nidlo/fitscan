@@ -1,0 +1,58 @@
+# Production / staging stack for Coolify (Docker Compose resource).
+# Set the env vars in Coolify; it writes them to .env next to this file.
+# Internal only: no published port and no domain. warp reaches `api` over a
+# shared Docker network (enable "Connect to Predefined Network" on both
+# resources) with FITSCAN_URL=http://<api container name>:8000 and that name
+# in FITSCAN_ALLOWED_HOSTS. Postgres (pgvector) and Redis stay external.
+
+x-app: &app
+  platform: linux/amd64
+  build:
+    context: .
+    target: production
+  env_file:
+    - path: .env
+      required: false
+  restart: unless-stopped
+  volumes:
+    - models:/app/data/models
+    - celery-data:/data
+
+services:
+  migrate:
+    <<: *app
+    command: ["alembic", "upgrade", "head"]
+    restart: "no"
+
+  api:
+    <<: *app
+    expose:
+      - "8000"
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:8000/api/v1/health"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 60s
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+
+  worker:
+    <<: *app
+    command: ["celery", "-A", "fitscan.tasks", "worker", "--loglevel=info", "--concurrency=2"]
+    stop_grace_period: 60s
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+
+  beat:
+    <<: *app
+    command: ["celery", "-A", "fitscan.tasks", "beat", "--loglevel=info", "--schedule", "/data/celerybeat-schedule"]
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+
+volumes:
+  models:
+  celery-data:

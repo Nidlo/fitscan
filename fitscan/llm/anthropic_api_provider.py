@@ -26,7 +26,14 @@ def _anthropic_client(api_key: str) -> Any:
     """
     from anthropic import Anthropic
 
-    return Anthropic(api_key=api_key)
+    from fitscan.config import get_settings
+
+    settings = get_settings()
+    return Anthropic(
+        api_key=api_key,
+        timeout=settings.llm_timeout_seconds,
+        max_retries=settings.llm_max_retries,
+    )
 
 
 class AnthropicApiProvider:

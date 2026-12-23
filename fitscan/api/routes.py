@@ -4,30 +4,36 @@ from __future__ import annotations
 
 import hashlib
 import os
+import re
 import secrets
 import tempfile
+import threading
 import time
 import uuid
+from contextlib import contextmanager
 from datetime import datetime, timezone
 from pathlib import Path
 
-import cv2
-import numpy as np
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Request, UploadFile
-from fastapi.responses import FileResponse, Response
+from fastapi.responses import Response
 from loguru import logger
 from sqlalchemy.orm import Session
 
 from fitscan.config import get_settings
+from fitscan.domain.exceptions import (
+    ImageQualityError,
+    PoseDetectionError,
+    ScaleCalibrationError,
+)
+from fitscan.infrastructure.image_loader import ImageLoader
 from fitscan.infrastructure.result_store import (
     APIKeyRecord,
-    AvatarStore,
     engine,
     record_measurement_run,
 )
 
 from .dependencies import get_measurement_service, verify_admin_key, verify_api_key
-from .schemas import MeasurementsResponse, OverrideResponse
+from .schemas import MeasurementsResponse
 
 # S-13 / FS-NIDLO-MEAS-04 - `safe_500` shape: clients see a generic
 # message + a `trace_id` they can quote when they file a bug; the full
@@ -57,6 +63,59 @@ def _safe_500(probe: str, exc: BaseException) -> HTTPException:
     )
 
 
+# Problems the user fixes by retaking the photo or adding their height.
+# They answer 422 with a message safe to show and a stable code; anything
+# else is still a 500 with a trace id.
+_RETAKE_ERRORS: dict[type[Exception], tuple[str, str]] = {
+    ImageQualityError: (
+        "image_quality",
+        "Retake the photo: it is too dark, blurry or small. Use good light "
+        "and hold the phone steady.",
+    ),
+    PoseDetectionError: (
+        "pose_not_found",
+        "Retake the photo: we couldn't see your whole body. Stand facing the "
+        "camera with your head and feet in the frame.",
+    ),
+    ScaleCalibrationError: (
+        "scale_unavailable",
+        "We couldn't work out your size from the photo. Enter your height, "
+        "or keep the reference object fully in the photo.",
+    ),
+}
+
+
+_scan_slots = threading.BoundedSemaphore(max(1, get_settings().max_concurrent_scans))
+
+
+@contextmanager
+def _scan_slot():
+    """Run a scan only while this worker has a free slot; otherwise ask the
+    caller to retry shortly rather than queue behind CPU-bound scans."""
+    if not _scan_slots.acquire(timeout=1):
+        raise HTTPException(
+            status_code=503,
+            detail="FitScan is busy. Try again in a moment.",
+            headers={"Retry-After": "15"},
+        )
+    try:
+        yield
+    finally:
+        _scan_slots.release()
+
+
+def _retake_error(exc: BaseException) -> HTTPException | None:
+    for error_type, (code, message) in _RETAKE_ERRORS.items():
+        if isinstance(exc, error_type):
+            logger.info(
+                "fitscan_retake code={code} reason={reason}", code=code, reason=str(exc)
+            )
+            return HTTPException(
+                status_code=422, detail={"message": message, "code": code}
+            )
+    return None
+
+
 # Reusable dependency list for routes that require API-key auth.
 _auth = [Depends(verify_api_key)]
 
@@ -65,31 +124,16 @@ _auth = [Depends(verify_api_key)]
 _MAX_UPLOAD_BYTES = int(os.getenv("FITSCAN_MAX_UPLOAD_MB", "10")) * 1024 * 1024
 
 
-# Filesystem root for stored avatar artifacts. Any path served via
-# FileResponse() must resolve inside this directory - without this guard,
-# a writable `glb_path` column (via SQLi or a future admin-panel bug)
-# could serve `/etc/passwd`, the SQLite DB itself, or the Anthropic key
-# in `.env`. Audit FS-C9.
-_AVATARS_ROOT = (Path(os.getenv("FITSCAN_DATA_DIR", "data")) / "avatars").resolve()
+_SUBJECT_ID = re.compile(r"^[A-Za-z0-9-]{8,64}$")
 
 
-def _resolve_inside_avatars_root(stored_path: str | None) -> Path:
-    """Resolve a DB-stored path and assert it sits inside the avatars root.
-
-    Raises 404 if the path is missing, escapes the root, or doesn't exist
-    on disk. 404 (not 403) so we don't leak whether a row exists with a
-    poisoned path vs. no row at all.
-    """
-    if not stored_path:
-        raise HTTPException(404, "Avatar artifact not found.")
-    candidate = Path(stored_path).resolve()
-    try:
-        candidate.relative_to(_AVATARS_ROOT)
-    except ValueError as exc:
-        raise HTTPException(404, "Avatar artifact not found.") from exc
-    if not candidate.is_file():
-        raise HTTPException(404, "Avatar artifact not found.")
-    return candidate
+def _check_subject_id(subject_id: str | None) -> None:
+    """The subject is the caller's opaque consent id for this photo. It is
+    forwarded to the AI vendor as `metadata.user_id`, so anything other
+    than a short opaque id (an email, free text, a huge string) is refused
+    rather than passed on."""
+    if subject_id is not None and not _SUBJECT_ID.match(subject_id):
+        raise HTTPException(400, "subject_id must be an opaque id.")
 
 
 def _upload_tempdir() -> Path:
@@ -221,6 +265,7 @@ def measure_body(
     ),
     service=Depends(get_measurement_service),
 ):
+    _check_subject_id(subject_id)
     started_at = datetime.now(timezone.utc)
     error_kind: str | None = None
 
@@ -246,22 +291,27 @@ def measure_body(
             _stream_to_tempfile(side_image) if side_image is not None else None
         )
         try:
-            result = service.measure(
-                image_path=tmp_path,
-                side_image_path=side_tmp_path,
-                height_cm=height_cm,
-                reference_object_cm=reference_object_cm,
-                estimate_height=estimate_height,
-                gender_profile=gender_profile,
-                subject_id=subject_id,
-                enable_smpl=enable_smpl,
-                enable_claude=enable_claude,
-            )
+            with _scan_slot():
+                result = service.measure(
+                    image_path=tmp_path,
+                    side_image_path=side_tmp_path,
+                    height_cm=height_cm,
+                    reference_object_cm=reference_object_cm,
+                    estimate_height=estimate_height,
+                    gender_profile=gender_profile,
+                    subject_id=subject_id,
+                    enable_smpl=enable_smpl,
+                    enable_claude=enable_claude,
+                )
             return MeasurementsResponse(status="success", **result)
         except HTTPException:
             error_kind = error_kind or "pipeline"
             raise
         except Exception as e:
+            retake = _retake_error(e)
+            if retake is not None:
+                error_kind = "retake"
+                raise retake from e
             error_kind = "pipeline"
             raise _safe_500("measure", e) from e
         finally:
@@ -281,91 +331,6 @@ def measure_body(
 @router.get("/health")
 async def health():
     return {"status": "ok", "version": "0.1.0"}
-
-
-@router.get("/avatar/{avatar_id}/glb", dependencies=_auth)
-async def get_avatar_glb(avatar_id: str):
-    """Stream the GLB file for a stored avatar."""
-
-    avatar = AvatarStore().get_avatar(avatar_id)
-    if not avatar:
-        raise HTTPException(404, f"Avatar {avatar_id} not found.")
-    glb_path = _resolve_inside_avatars_root(avatar.glb_path)
-    return FileResponse(str(glb_path), media_type="model/gltf-binary")
-
-
-@router.get("/avatar/{avatar_id}/thumbnail", dependencies=_auth)
-async def get_avatar_thumbnail(avatar_id: str):
-    """Return a 512x512 PNG preview of the avatar."""
-
-    avatar = AvatarStore().get_avatar(avatar_id)
-    if not avatar:
-        raise HTTPException(404, f"Avatar {avatar_id} not found.")
-    thumb_path = _resolve_inside_avatars_root(avatar.thumbnail_path)
-    return FileResponse(str(thumb_path), media_type="image/png")
-
-
-@router.delete("/avatar/{avatar_id}", dependencies=_auth, status_code=204)
-async def delete_avatar(avatar_id: str):
-    """Right-to-be-forgotten path: hard-delete avatar DB row + filesystem.
-
-    Called by the upstream platform (Laravel backend) when a user requests
-    deletion of their body-scan data, or by the periodic retention task.
-    """
-
-    if not AvatarStore().delete(avatar_id):
-        raise HTTPException(404, f"Avatar {avatar_id} not found.")
-    return None
-
-
-@router.post("/avatar/{avatar_id}/fit-garment", dependencies=_auth)
-async def fit_garment(
-    avatar_id: str,
-    garment_type: str = Form(..., description="dress|blouse|kaba|skirt|trousers"),
-):
-    """Drape a virtual garment onto a stored avatar. Returns draped GLB."""
-
-    store = AvatarStore()
-    avatar = store.get_avatar(avatar_id)
-    if not avatar:
-        raise HTTPException(404, f"Avatar {avatar_id} not found.")
-    # Lazy: ClothingFitter top-imports trimesh ([ml] extra). Lazy keeps
-    # unit-test path-traversal coverage on routes.py working without
-    # pulling the full ML stack in.
-    from fitscan.avatar.clothing_fitter import ClothingFitter
-
-    fitter = ClothingFitter()
-    output_dir = Path(f"data/avatars/{avatar_id}")
-    output_dir.mkdir(parents=True, exist_ok=True)
-    result = fitter.fit_garment(avatar, garment_type, output_dir)
-    draped = _resolve_inside_avatars_root(str(result.draped_glb_path))
-    return FileResponse(str(draped), media_type="model/gltf-binary")
-
-
-@router.post(
-    "/avatar/{avatar_id}/override",
-    response_model=OverrideResponse,
-    dependencies=_auth,
-)
-async def override_measurements(
-    avatar_id: str,
-    overrides: dict[str, float],
-):
-    """Accept manual measurement corrections via Inverse SMPL."""
-
-    store = AvatarStore()
-    avatar = store.get_avatar(avatar_id)
-    if not avatar:
-        raise HTTPException(404, f"Avatar {avatar_id} not found.")
-    if not overrides:
-        raise HTTPException(400, "No overrides provided.")
-
-    return OverrideResponse(
-        avatar_id=avatar_id,
-        recalculated_measurements={},
-        updated_betas=avatar.betas,
-        convergence_note="Override not yet implemented in this build.",
-    )
 
 
 # ── SaaS API Key Management ─────────────────────────────────────────
@@ -489,30 +454,31 @@ def measure_measurements_only(
 ):
     """Measurements only - skips avatar generation entirely.
 
-    `gender_profile`, `enable_smpl`, and `enable_claude` are now wired
-    through to the pipeline (FS-NIDLO-MEAS-05). Previously they were
-    accepted as form fields but silently dropped on this route.
+    `gender_profile`, `enable_smpl`, and `enable_claude` are wired through
+    to the pipeline.
     """
+    _check_subject_id(subject_id)
     if not height_cm and not reference_object_cm:
         raise HTTPException(400, "Provide height_cm or reference_object_cm.")
     tmp_path = _stream_to_tempfile(image)
     try:
-        result = service.measure(
-            image_path=tmp_path,
-            height_cm=height_cm,
-            reference_object_cm=reference_object_cm,
-            gender_profile=gender_profile,
-            subject_id=subject_id,
-            enable_smpl=enable_smpl,
-            enable_claude=enable_claude,
-        )
+        with _scan_slot():
+            result = service.measure(
+                image_path=tmp_path,
+                height_cm=height_cm,
+                reference_object_cm=reference_object_cm,
+                gender_profile=gender_profile,
+                subject_id=subject_id,
+                enable_smpl=enable_smpl,
+                enable_claude=enable_claude,
+            )
         response = MeasurementsResponse(status="success", **result)
         response.avatar_id = None  # explicitly None - no avatar generated
         return response
     except HTTPException:
         raise
     except Exception as e:
-        raise _safe_500("measure_measurements", e) from e
+        raise (_retake_error(e) or _safe_500("measure_measurements", e)) from e
     finally:
         tmp_path.unlink(missing_ok=True)
 
@@ -536,31 +502,32 @@ def measure_avatar_only(
     service=Depends(get_measurement_service),
 ):
     """Avatar only - returns GLB file directly as binary response."""
+    _check_subject_id(subject_id)
     if not height_cm and not reference_object_cm:
         raise HTTPException(400, "Provide height_cm or reference_object_cm.")
 
     tmp_path = _stream_to_tempfile(image)
-    content = tmp_path.read_bytes()
 
     try:
         # /measure/avatar is the one endpoint that genuinely needs the
         # SMPL mesh - its whole purpose is to render a GLB. Opt back in
         # explicitly now that the global default is `enable_smpl=False`.
-        result, mesh, betas, thetas = service.measure_with_mesh(
-            image_path=tmp_path,
-            height_cm=height_cm,
-            reference_object_cm=reference_object_cm,
-            gender_profile=gender_profile,
-            subject_id=subject_id,
-            enable_smpl=True,
-        )
+        with _scan_slot():
+            result, mesh, betas, thetas = service.measure_with_mesh(
+                image_path=tmp_path,
+                height_cm=height_cm,
+                reference_object_cm=reference_object_cm,
+                gender_profile=gender_profile,
+                subject_id=subject_id,
+                enable_smpl=True,
+            )
         if mesh is None:
             raise HTTPException(500, "3D mesh generation failed.")
 
-        decoded = cv2.imdecode(np.frombuffer(content, np.uint8), cv2.IMREAD_COLOR)
-        if decoded is None:
-            raise HTTPException(400, "Could not decode uploaded image.")
-        source_img = cv2.cvtColor(decoded, cv2.COLOR_BGR2RGB)
+        try:
+            source_img = ImageLoader().load(tmp_path)
+        except ImageQualityError as exc:
+            raise HTTPException(400, str(exc)) from exc
         # Lazy: AvatarGenerator top-imports trimesh ([ml] extra).
         from fitscan.avatar.generator import AvatarGenerator
 
@@ -589,6 +556,6 @@ def measure_avatar_only(
     except HTTPException:
         raise
     except Exception as e:
-        raise _safe_500("measure_avatar", e) from e
+        raise (_retake_error(e) or _safe_500("measure_avatar", e)) from e
     finally:
         tmp_path.unlink(missing_ok=True)

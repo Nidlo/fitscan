@@ -3,7 +3,7 @@
 Referenced by `make worker` (`celery -A fitscan.tasks worker`). Without
 this module that target failed with ModuleNotFoundError (audit FS-H2).
 
-Today the only periodic job is avatar retention; the broker/result-backend
+Periodic jobs: monthly quota reset and a beat heartbeat. The broker/result-backend
 are read from CELERY_BROKER_URL / CELERY_RESULT_BACKEND so dev and prod
 can swap implementations (Redis in dev, anything-AMQP in prod) without
 touching code.
@@ -33,21 +33,6 @@ app.conf.update(
     task_soft_time_limit=10 * 60,
     worker_max_tasks_per_child=200,
 )
-
-
-@app.task(bind=True, name="fitscan.tasks.cleanup_old_avatars", ignore_result=True)
-def cleanup_old_avatars(self, days: int = 30) -> int:
-    """Delete avatars older than `days`. Drives the right-to-be-forgotten /
-    retention policy from audit FS-C3. Idempotent: re-running deletes only
-    rows still past the cutoff.
-    """
-    # Local import to keep this module loadable without the full ML stack -
-    # `celery -A fitscan.tasks` shouldn't have to import torch.
-    from fitscan.infrastructure.result_store import AvatarStore
-
-    removed = AvatarStore().delete_older_than(days)
-    logger.info(f"cleanup_old_avatars: removed={removed} cutoff_days={days}")
-    return removed
 
 
 @app.task(bind=True, name="fitscan.tasks.reset_api_key_quotas", ignore_result=True)
@@ -89,15 +74,10 @@ def beat_heartbeat(self) -> None:
         pass
 
 
-# Daily 04:00 UTC retention sweep + 1st-of-month 00:05 UTC quota reset.
+# 1st-of-month 00:05 UTC quota reset + beat heartbeat.
 # Beat must be running for these to fire:
 #   celery -A fitscan.tasks beat --loglevel=info
 app.conf.beat_schedule = {
-    "cleanup-old-avatars-daily": {
-        "task": "fitscan.tasks.cleanup_old_avatars",
-        "schedule": crontab(hour=4, minute=0),
-        "args": (int(os.getenv("FITSCAN_RETENTION_DAYS", "30")),),
-    },
     "reset-api-key-quotas-monthly": {
         "task": "fitscan.tasks.reset_api_key_quotas",
         "schedule": crontab(day_of_month=1, hour=0, minute=5),
